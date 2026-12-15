@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "2.1-shared",
+  "updatedAt": "2026-12-15T06:46:11.276760",
+  "adminPin": "1234",
+  "detectors": [
+    {
+      "id": 1,
+      "spec": "HPGe Coaxial #1",
+      "dotColor": "#22d3ee"
+    },
+    {
+      "id": 2,
+      "spec": "HPGe Coaxial #2",
+      "dotColor": "#60a5fa"
+    },
+    {
+      "id": 3,
+      "spec": "HPGe Well-type",
+      "dotColor": "#818cf8"
+    },
+    {
+      "id": 4,
+      "spec": "Broad Energy Ge",
+      "dotColor": "#a78bfa"
+    },
+    {
+      "id": 5,
+      "spec": "NaI(Tl) 3x3\" #1",
+      "dotColor": "#e879f9"
+    },
+    {
+      "id": 6,
+      "spec": "NaI(Tl) 3x3\" #2",
+      "dotColor": "#f472b6"
+    },
+    {
+      "id": 7,
+      "spec": "Alpha Spectrometer",
+      "dotColor": "#fb923c"
+    },
+    {
+      "id": 8,
+      "spec": "Liquid Scintillation",
+      "dotColor": "#2dd4bf"
+    },
+    {
+      "id": 9,
+      "spec": "Neutron He-3 Array",
+      "dotColor": "#a3e635"
+    }
+  ],
+  "deletedIds": [],
+  "bookings": []
+}

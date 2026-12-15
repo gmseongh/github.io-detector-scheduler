@@ -1,0 +1,3459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>검출기 사용 일정 관리 시스템 v4.1 (동일 폴더 JSON 자동 연동형)</title>
+    <style>
+        /* ============================================================================
+           1. 오프라인 독립형 디자인 토큰 및 CSS 변수 (외부 의존성 0%)
+           ============================================================================ */
+        :root {
+            --bg-body: #090d16;
+            --bg-surface: #0f172a;
+            --bg-surface-alt: #151e2e;
+            --bg-elevated: #1e293b;
+            --bg-hover: #263349;
+            --border-color: #1e293b;
+            --border-light: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+
+            --accent-cyan: #06b6d4;
+            --accent-cyan-hover: #0891b2;
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+
+            --font-sans: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Segoe UI", Roboto, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+            --radius-xl: 18px;
+            --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+            --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            min-height: 100vh;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        button, input, select, textarea {
+            font-family: inherit;
+            color: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-surface);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-light);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* 인라인 SVG 아이콘 기본 정렬 */
+        .icon {
+            width: 16px;
+            height: 16px;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            flex-shrink: 0;
+        }
+        .icon-lg {
+            width: 22px;
+            height: 22px;
+        }
+        .icon-sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* ============================================================================
+           2. 상단 헤더 & 네비게이션
+           ============================================================================ */
+        .app-header {
+            background-color: rgba(15, 23, 42, 0.95);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+            z-index: 40;
+            padding: 10px 18px;
+        }
+
+        .header-inner {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-md);
+            background: linear-gradient(135deg, #06b6d4, #2563eb);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
+        }
+
+        .brand-title-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .brand-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #fff;
+        }
+
+        .offline-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            background-color: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .offline-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: #10b981;
+        }
+
+        .brand-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .header-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* 공통 버튼 스타일 */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.15s ease;
+        }
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background-color: var(--accent-cyan-hover);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.25);
+        }
+        .btn-primary:hover {
+            background-color: var(--accent-cyan);
+        }
+
+        .btn-secondary {
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-light);
+            color: var(--text-secondary);
+        }
+        .btn-secondary:hover {
+            background-color: var(--bg-hover);
+            color: #fff;
+        }
+
+        .btn-admin-active {
+            background-color: rgba(245, 158, 11, 0.18);
+            border: 1px solid rgba(245, 158, 11, 0.55);
+            color: #fcd34d;
+        }
+
+        .btn-icon {
+            padding: 8px;
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+        }
+        .btn-icon:hover {
+            background-color: var(--bg-hover);
+            color: #fff;
+        }
+
+        .badge-count {
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            background-color: var(--accent-amber);
+            color: #090d16;
+        }
+
+        /* 드롭다운 메뉴 */
+        .dropdown-wrapper {
+            position: relative;
+        }
+        .dropdown-menu {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 8px);
+            width: 230px;
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-2xl);
+            padding: 6px;
+            z-index: 50;
+        }
+        .dropdown-header {
+            padding: 6px 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-light);
+            margin-bottom: 4px;
+        }
+        .dropdown-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 0.82rem;
+            color: var(--text-primary);
+            text-align: left;
+            cursor: pointer;
+        }
+        .dropdown-item:hover {
+            background-color: var(--bg-hover);
+        }
+        .dropdown-divider {
+            height: 1px;
+            background-color: var(--border-light);
+            margin: 4px 0;
+        }
+
+        /* ============================================================================
+           3. 관리자 승인 대기 패널
+           ============================================================================ */
+        .admin-panel {
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+            flex-shrink: 0;
+            max-height: 28vh;
+            overflow-y: auto;
+            padding: 12px 18px;
+        }
+        .admin-panel-inner {
+            width: 100%;
+        }
+        .admin-panel-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .admin-panel-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--accent-amber);
+        }
+        .admin-panel-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #fbbf24;
+        }
+        .admin-tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pending-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 12px;
+        }
+        .pending-card {
+            background-color: var(--bg-body);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .pending-card:hover {
+            border-color: rgba(245, 158, 11, 0.45);
+        }
+        .pending-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .pending-card-actions {
+            display: flex;
+            gap: 8px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* ============================================================================
+           4. 메인 컨테이너 & 검출기 필터 바
+           ============================================================================ */
+        .main-container {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            padding: 12px 18px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        .card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .filter-card {
+            flex-shrink: 0;
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .filter-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+            min-width: 280px;
+        }
+
+        .filter-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 760px;
+        }
+
+        .filter-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .link-btn {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--accent-cyan);
+        }
+        .link-btn:hover {
+            text-decoration: underline;
+        }
+
+        .detector-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .det-filter-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: var(--radius-md);
+            font-size: 0.78rem;
+            font-weight: 600;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-body);
+            color: var(--text-dim);
+            transition: all 0.15s;
+        }
+        .det-filter-btn:hover {
+            border-color: var(--border-light);
+        }
+
+        .det-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* 검출기 #1~#9 고유 컬러 팔레트 */
+        .det-1.active { background: rgba(6, 182, 212, 0.18); color: #67e8f9; border-color: rgba(6, 182, 212, 0.45); }
+        .det-2.active { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); }
+        .det-3.active { background: rgba(99, 102, 241, 0.18); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.45); }
+        .det-4.active { background: rgba(139, 92, 246, 0.18); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.45); }
+        .det-5.active { background: rgba(217, 70, 239, 0.18); color: #f0abfc; border-color: rgba(217, 70, 239, 0.45); }
+        .det-6.active { background: rgba(236, 72, 153, 0.18); color: #f9a8d4; border-color: rgba(236, 72, 153, 0.45); }
+        .det-7.active { background: rgba(249, 115, 22, 0.18); color: #fdba74; border-color: rgba(249, 115, 22, 0.45); }
+        .det-8.active { background: rgba(20, 184, 166, 0.18); color: #5eead4; border-color: rgba(20, 184, 166, 0.45); }
+        .det-9.active { background: rgba(132, 204, 22, 0.18); color: #bef264; border-color: rgba(132, 204, 22, 0.45); }
+
+        .legend-stats-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .legend-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-box {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+        .legend-approved { background: rgba(16, 185, 129, 0.3); border: 1px solid #10b981; }
+        .legend-pending { background: rgba(245, 158, 11, 0.25); border: 1px dashed #fbbf24; }
+        .legend-rejected { background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(244, 63, 94, 0.6); }
+
+        .stats-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .stat-pill {
+            padding: 6px 10px;
+            border-radius: var(--radius-md);
+            background-color: var(--bg-surface-alt);
+            border: 1px solid var(--border-color);
+            font-size: 0.78rem;
+        }
+
+        /* ============================================================================
+           5. 뷰 전환 및 날짜 네비게이션 바
+           ============================================================================ */
+        .control-bar {
+            flex-shrink: 0;
+            padding: 8px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            padding: 4px;
+            border-radius: var(--radius-md);
+            background-color: var(--bg-body);
+            border: 1px solid var(--border-color);
+            gap: 4px;
+        }
+
+        .view-tab-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 7px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            transition: all 0.15s;
+        }
+        .view-tab-btn:hover {
+            color: #fff;
+        }
+        .view-tab-btn.active {
+            background-color: var(--accent-cyan-hover);
+            color: #fff;
+        }
+
+        .date-nav-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .date-stepper {
+            display: flex;
+            align-items: center;
+            background-color: var(--bg-body);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 3px;
+        }
+
+        .stepper-btn {
+            padding: 6px 8px;
+            border-radius: 6px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+        }
+        .stepper-btn:hover {
+            background-color: var(--bg-elevated);
+            color: #fff;
+        }
+
+        .current-date-label {
+            padding: 0 14px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            min-width: 135px;
+            text-align: center;
+        }
+
+        /* ============================================================================
+           6. 메인 워크스페이스 그리드 (월간 달력 + 일간 타임라인)
+           ============================================================================ */
+        .workspace-grid {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 5fr 7fr;
+            gap: 14px;
+            align-items: stretch;
+        }
+        .workspace-grid.single-col {
+            grid-template-columns: 1fr;
+        }
+
+        @media (max-width: 1180px) {
+            body {
+                height: auto;
+                overflow-y: auto;
+            }
+            .main-container {
+                overflow: visible;
+            }
+            .workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel-card {
+            height: 100%;
+            min-height: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            flex-shrink: 0;
+            padding: 10px 14px;
+            background-color: var(--bg-surface-alt);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .panel-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-hint {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* 월간 달력 그리드 */
+        .weekday-row {
+            flex-shrink: 0;
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            background-color: rgba(9, 13, 22, 0.65);
+            border-bottom: 1px solid var(--border-color);
+            text-align: center;
+            padding: 7px 0;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .weekday-sun { color: #fb7185; }
+        .weekday-sat { color: #22d3ee; }
+        .weekday-normal { color: var(--text-muted); }
+
+        .calendar-grid {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-auto-rows: minmax(96px, 1fr);
+        }
+
+        .cal-cell {
+            min-height: 96px;
+            padding: 6px;
+            border-right: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            transition: background-color 0.12s;
+            overflow: hidden;
+        }
+        .cal-cell:nth-child(7n) {
+            border-right: none;
+        }
+        .cal-cell:hover {
+            background-color: var(--bg-surface-alt);
+        }
+        .cal-cell.other-month {
+            background-color: rgba(9, 13, 22, 0.45);
+            color: var(--text-dim);
+            cursor: default;
+        }
+        .cal-cell.selected {
+            background-color: rgba(6, 182, 212, 0.12);
+            box-shadow: inset 0 0 0 2px var(--accent-cyan);
+        }
+
+        .cal-cell-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .cal-day-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .cal-day-num.today {
+            background-color: var(--accent-cyan);
+            color: #090d16;
+        }
+
+        .cal-count-tag {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+        }
+
+        .cal-events {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .cal-event-badge {
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .cal-event-badge:hover {
+            filter: brightness(1.2);
+        }
+
+        .status-approved {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: #a7f3d0;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+
+        .status-pending {
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(245, 158, 11, 0.14),
+                rgba(245, 158, 11, 0.14) 7px,
+                rgba(245, 158, 11, 0.26) 7px,
+                rgba(245, 158, 11, 0.26) 14px
+            );
+            color: #fde68a;
+            border: 1px dashed rgba(251, 191, 36, 0.75);
+        }
+
+        .status-rejected {
+            background-color: rgba(244, 63, 94, 0.14);
+            color: rgba(253, 164, 175, 0.75);
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            text-decoration: line-through;
+        }
+
+        /* ============================================================================
+           7. 일간 시간별 타임라인 매트릭스 테이블
+           ============================================================================ */
+        .timeline-subbar {
+            flex-shrink: 0;
+            padding: 7px 14px;
+            background-color: rgba(9, 13, 22, 0.55);
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .select-sm {
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-light);
+            border-radius: 7px;
+            padding: 5px 10px;
+            font-size: 0.78rem;
+            color: var(--text-primary);
+        }
+
+        .table-scroll-container {
+            flex: 1;
+            min-height: 0;
+            overflow-x: auto;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .timeline-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        .timeline-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background-color: var(--bg-body);
+            border-bottom: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+            padding: 9px 10px;
+            min-width: 112px;
+        }
+
+        .timeline-table th.sticky-col,
+        .timeline-table td.sticky-col {
+            position: sticky;
+            left: 0;
+            z-index: 25;
+            min-width: 74px;
+            width: 74px;
+            text-align: center;
+            background-color: var(--bg-surface);
+        }
+        .timeline-table thead th.sticky-col {
+            z-index: 30;
+            background-color: var(--bg-body);
+        }
+
+        .timeline-table tbody tr {
+            border-bottom: 1px solid rgba(30, 41, 59, 0.75);
+        }
+        .timeline-table tbody tr:hover td.sticky-col {
+            background-color: var(--bg-surface-alt);
+        }
+
+        .time-cell {
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            padding: 10px 6px;
+            border-right: 1px solid var(--border-color);
+            user-select: none;
+        }
+
+        .slot-cell-empty {
+            padding: 8px 6px;
+            border-right: 1px solid rgba(30, 41, 59, 0.65);
+            cursor: pointer;
+            transition: background-color 0.12s;
+            text-align: center;
+        }
+        .slot-cell-empty:hover {
+            background-color: rgba(6, 182, 212, 0.12);
+        }
+        .slot-cell-empty .add-hint {
+            opacity: 0;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+        }
+        .slot-cell-empty:hover .add-hint {
+            opacity: 1;
+        }
+
+        .slot-cell-booked {
+            padding: 6px 8px;
+            border-right: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: filter 0.12s;
+        }
+        .slot-cell-booked:hover {
+            filter: brightness(1.15);
+        }
+        .slot-booked-approved {
+            background-color: rgba(16, 185, 129, 0.2);
+            border-left: 4px solid #34d399;
+            color: #d1fae5;
+        }
+        .slot-booked-pending {
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(245, 158, 11, 0.14),
+                rgba(245, 158, 11, 0.14) 7px,
+                rgba(245, 158, 11, 0.26) 7px,
+                rgba(245, 158, 11, 0.26) 14px
+            );
+            border-left: 4px solid #fbbf24;
+            color: #fef3c7;
+        }
+
+        /* ============================================================================
+           8. 모달 대화상자 스타일
+           ============================================================================ */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            background-color: rgba(5, 8, 15, 0.82);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-dialog {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-xl);
+            width: 100%;
+            max-width: 520px;
+            max-height: 92vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-2xl);
+        }
+        .modal-dialog.modal-sm {
+            max-width: 390px;
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            background-color: var(--bg-surface-alt);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-body {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .required-star {
+            color: var(--accent-rose);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 9px 12px;
+            border-radius: var(--radius-md);
+            background-color: var(--bg-body);
+            border: 1px solid var(--border-light);
+            font-size: 0.86rem;
+            color: var(--text-primary);
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr 1fr;
+            gap: 10px;
+        }
+        @media (max-width: 540px) {
+            .grid-2, .grid-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 모달 내 검출기 1~9번 선택 라디오 카드 */
+        .modal-det-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .det-radio-label input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .det-radio-box {
+            padding: 8px 6px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-light);
+            background-color: var(--bg-body);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .det-radio-label input:checked + .det-radio-box {
+            border-color: var(--accent-cyan);
+            background-color: rgba(6, 182, 212, 0.16);
+            color: #fff;
+        }
+
+        .alert-box {
+            padding: 10px 12px;
+            border-radius: var(--radius-md);
+            font-size: 0.78rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .alert-error {
+            background-color: rgba(244, 63, 94, 0.15);
+            border: 1px solid rgba(244, 63, 94, 0.45);
+            color: #fda4af;
+        }
+        .alert-info {
+            background-color: var(--bg-surface-alt);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* 상세 정보 행 */
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.86rem;
+        }
+        .detail-purpose-box {
+            padding: 10px 12px;
+            border-radius: var(--radius-md);
+            background-color: var(--bg-body);
+            border: 1px solid var(--border-color);
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            line-height: 1.5;
+        }
+
+        .btn-approve {
+            background-color: #059669;
+            color: #fff;
+        }
+        .btn-approve:hover {
+            background-color: #10b981;
+        }
+        .btn-reject {
+            background-color: #e11d48;
+            color: #fff;
+        }
+        .btn-reject:hover {
+            background-color: #f43f5e;
+        }
+
+        /* ============================================================================
+           9. 토스트 알림
+           ============================================================================ */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 80;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .toast-item {
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 16px;
+            border-radius: var(--radius-md);
+            font-size: 0.82rem;
+            font-weight: 600;
+            box-shadow: var(--shadow-2xl);
+            border: 1px solid var(--border-light);
+            background-color: var(--bg-surface);
+            color: #fff;
+            transition: all 0.25s ease;
+        }
+        .toast-success { border-color: rgba(16, 185, 129, 0.55); background-color: #06281e; color: #a7f3d0; }
+        .toast-error { border-color: rgba(244, 63, 94, 0.55); background-color: #2f0b14; color: #fecdd3; }
+        .toast-warning { border-color: rgba(245, 158, 11, 0.55); background-color: #2c1c05; color: #fde68a; }
+        .toast-info { border-color: rgba(6, 182, 212, 0.55); background-color: #082430; color: #a5f3fc; }
+    </style>
+</head>
+<body>
+
+    <!-- ========================================================================
+         상단 헤더 (오프라인 상태 표시, 예약 신청, 관리자 전환, 백업/복원)
+         ======================================================================== -->
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="brand-group">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg class="icon icon-lg" viewBox="0 0 24 24">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                    </svg>
+                </div>
+                <div>
+                    <div class="brand-title-row">
+                        <h1 class="brand-title">DETECTOR SCHEDULER <span style="font-size:0.75rem; color:var(--accent-cyan); font-weight:600;">v4.1</span></h1>
+                        <span id="syncStatusBadge" class="offline-badge" title="공유폴더 DB 파일(JSON)을 연결하면 여러 이용자와 관리자가 실시간으로 일정을 공유할 수 있습니다.">
+                            <span id="syncStatusDot" class="offline-dot"></span>
+                            <span id="syncStatusText">로컬 단독 모드 (공유DB 미연결)</span>
+                        </span>
+                    </div>
+                    <p class="brand-subtitle">계측 장비 및 방사선 검출기 (#1 ~ #9) 가동 일정 통합 관리 시스템</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button type="button" id="connectSharedDbBtn" class="btn btn-secondary" style="border-color:rgba(6,182,212,0.5); color:#67e8f9;" onclick="openSharedDbModal()" title="공유폴더의 공용 DB 파일(.json) 연결 및 동기화">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span id="sharedDbBtnLabel">공유DB 연결</span>
+                </button>
+
+                <button type="button" id="manualSyncBtn" class="btn-icon hidden" onclick="syncSharedDbNow(true)" title="공유폴더 최신 신청 내역 즉시 새로고침">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <polyline points="1 20 1 14 7 14"></polyline>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                    </svg>
+                </button>
+
+                <button type="button" class="btn btn-primary" onclick="openBookingModal()">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="16"></line>
+                        <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                    <span>예약 신청</span>
+                </button>
+
+                <button type="button" id="toggleAdminBtn" class="btn btn-secondary" onclick="handleAdminToggle()">
+                    <svg class="icon" id="adminIcon" viewBox="0 0 24 24">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                    <span id="adminBtnText">일반 사용자 모드</span>
+                    <span id="pendingBadgeCount" class="badge-count hidden">0</span>
+                </button>
+
+                <!-- 오프라인 파일 백업/복원 메뉴 -->
+                <div class="dropdown-wrapper">
+                    <button type="button" id="exportMenuBtn" class="btn-icon" onclick="toggleExportMenu()" title="데이터 백업 / 내보내기">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                        </svg>
+                    </button>
+                    <div id="exportMenu" class="dropdown-menu hidden">
+                        <div class="dropdown-header">오프라인 데이터 관리</div>
+                        <button type="button" class="dropdown-item" onclick="exportCSV()">
+                            <svg class="icon" style="color:#34d399" viewBox="0 0 24 24">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="8" y1="13" x2="16" y2="13"></line>
+                                <line x1="8" y1="17" x2="16" y2="17"></line>
+                            </svg>
+                            <span>CSV 엑셀 내보내기</span>
+                        </button>
+                        <button type="button" class="dropdown-item" onclick="exportJSON()">
+                            <svg class="icon" style="color:#22d3ee" viewBox="0 0 24 24">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>JSON 백업 파일 저장</span>
+                        </button>
+                        <label class="dropdown-item">
+                            <svg class="icon" style="color:#fbbf24" viewBox="0 0 24 24">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <span>JSON 백업 파일 불러오기</span>
+                            <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importJSON(event)">
+                        </label>
+                        <div class="dropdown-divider"></div>
+                        <button type="button" class="dropdown-item" style="color:#fb7185" onclick="resetDemoData()">
+                            <svg class="icon" viewBox="0 0 24 24">
+                                <polyline points="1 4 1 10 7 10"></polyline>
+                                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                            </svg>
+                            <span>샘플 데이터 초기화</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================================
+         관리자 전용 승인 대기 패널 & 장비/PIN 설정 도구
+         ======================================================================== -->
+    <section id="adminPanel" class="admin-panel hidden">
+        <div class="admin-panel-inner">
+            <div class="admin-panel-header">
+                <div class="admin-panel-title-wrap">
+                    <span class="pulse-dot"></span>
+                    <h2 class="admin-panel-title">관리자 승인 대기열 (Pending Requests)</h2>
+                    <span id="adminPanelCount" class="badge-count">0건</span>
+                </div>
+                <div class="admin-tools">
+                    <button type="button" class="btn btn-secondary" style="padding:5px 10px; font-size:0.75rem;" onclick="openDetectorConfigModal()">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <span>검출기 사양 편집</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary" style="padding:5px 10px; font-size:0.75rem;" onclick="openPinChangeModal()">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                        <span>관리자 PIN 변경</span>
+                    </button>
+                </div>
+            </div>
+            <div id="pendingListContainer" class="pending-grid"></div>
+        </div>
+    </section>
+
+    <!-- ========================================================================
+         메인 워크스페이스
+         ======================================================================== -->
+    <main class="main-container">
+
+        <!-- 1. 검출기 #1~#9 필터 및 상태 범례 -->
+        <section class="card filter-card">
+            <div class="filter-section">
+                <div class="filter-header">
+                    <span class="filter-label">
+                        <svg class="icon icon-sm" style="color:var(--accent-cyan)" viewBox="0 0 24 24">
+                            <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+                            <rect x="9" y="9" width="6" height="6"></rect>
+                            <line x1="9" y1="1" x2="9" y2="4"></line>
+                            <line x1="15" y1="1" x2="15" y2="4"></line>
+                            <line x1="9" y1="20" x2="9" y2="23"></line>
+                            <line x1="15" y1="20" x2="15" y2="23"></line>
+                            <line x1="20" y1="9" x2="23" y2="9"></line>
+                            <line x1="20" y1="14" x2="23" y2="14"></line>
+                            <line x1="1" y1="9" x2="4" y2="9"></line>
+                            <line x1="1" y1="14" x2="4" y2="14"></line>
+                        </svg>
+                        검출기 필터 (Detector #1 ~ #9)
+                    </span>
+                    <button type="button" class="link-btn" onclick="selectAllDetectors()">전체 선택</button>
+                </div>
+                <div id="detectorFilterBar" class="detector-filter-bar"></div>
+            </div>
+
+            <div class="legend-stats-wrap">
+                <div class="legend-group">
+                    <span class="legend-item"><span class="legend-box legend-approved"></span> 승인 완료</span>
+                    <span class="legend-item"><span class="legend-box legend-pending"></span> 승인 대기</span>
+                    <span class="legend-item"><span class="legend-box legend-rejected"></span> 반려됨</span>
+                </div>
+                <div class="stats-group">
+                    <div class="stat-pill">
+                        <span style="color:var(--text-muted)">선택일 가동:</span>
+                        <strong id="statSelectedDayCount" style="margin-left:4px">0건</strong>
+                    </div>
+                    <div class="stat-pill">
+                        <span style="color:var(--text-muted)">월간 전체:</span>
+                        <strong id="statMonthCount" style="color:var(--accent-cyan); margin-left:4px">0건</strong>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 뷰 전환 탭 및 날짜 네비게이션 -->
+        <section class="card control-bar">
+            <div class="view-tabs">
+                <button type="button" id="btnViewSplit" class="view-tab-btn active" onclick="setViewMode('split')">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="12" y1="3" x2="12" y2="21"></line>
+                    </svg>
+                    <span>달력 + 일간 통합</span>
+                </button>
+                <button type="button" id="btnViewCalendar" class="view-tab-btn" onclick="setViewMode('calendar')">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                    <span>월간 달력 전용</span>
+                </button>
+                <button type="button" id="btnViewTimeline" class="view-tab-btn" onclick="setViewMode('timeline')">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <span>일간 타임라인 전용</span>
+                </button>
+            </div>
+
+            <div class="date-nav-group">
+                <button type="button" class="btn btn-secondary" style="padding:6px 12px; font-size:0.78rem;" onclick="goToToday()">
+                    오늘 (Today)
+                </button>
+                <div class="date-stepper">
+                    <button type="button" class="stepper-btn" onclick="navigateDate(-1)" title="이전">
+                        <svg class="icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <span id="currentDateLabel" class="current-date-label">2026년 12월</span>
+                    <button type="button" class="stepper-btn" onclick="navigateDate(1)" title="다음">
+                        <svg class="icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 달력 및 일간 시간별 매트릭스 -->
+        <section id="workspaceGrid" class="workspace-grid">
+            <!-- 월간 달력 패널 -->
+            <div id="calendarSection" class="card panel-card">
+                <div class="panel-header">
+                    <h3 class="panel-title">
+                        <svg class="icon" style="color:var(--accent-cyan)" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span>월간 가동 달력</span>
+                    </h3>
+                    <span class="panel-hint">날짜 클릭 시 우측 일간 시간표 연동</span>
+                </div>
+
+                <div class="weekday-row">
+                    <div class="weekday-sun">일</div>
+                    <div class="weekday-normal">월</div>
+                    <div class="weekday-normal">화</div>
+                    <div class="weekday-normal">수</div>
+                    <div class="weekday-normal">목</div>
+                    <div class="weekday-normal">금</div>
+                    <div class="weekday-sat">토</div>
+                </div>
+
+                <div id="calendarDaysGrid" class="calendar-grid"></div>
+            </div>
+
+            <!-- 일간 시간별 타임라인 매트릭스 패널 -->
+            <div id="timelineSection" class="card panel-card">
+                <div class="panel-header">
+                    <h3 class="panel-title">
+                        <svg class="icon" style="color:var(--accent-cyan)" viewBox="0 0 24 24">
+                            <line x1="4" y1="21" x2="4" y2="14"></line>
+                            <line x1="4" y1="10" x2="4" y2="3"></line>
+                            <line x1="12" y1="21" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12" y2="3"></line>
+                            <line x1="20" y1="21" x2="20" y2="16"></line>
+                            <line x1="20" y1="12" x2="20" y2="3"></line>
+                            <line x1="1" y1="14" x2="7" y2="14"></line>
+                            <line x1="9" y1="8" x2="15" y2="8"></line>
+                            <line x1="17" y1="16" x2="23" y2="16"></line>
+                        </svg>
+                        <span>일간 검출기 타임슬롯 (<span id="selectedDateDisplay" style="color:var(--accent-cyan)"></span>)</span>
+                    </h3>
+
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <select id="timeRangeSelect" class="select-sm" onchange="renderTimeline()">
+                            <option value="work">주요 운영 (08:00 ~ 20:00)</option>
+                            <option value="full" selected>전일 24시간 (00:00 ~ 24:00)</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary" style="padding:5px 10px; font-size:0.78rem; color:#22d3ee; border-color:rgba(6,182,212,0.4);" onclick="openBookingModal(state.selectedDate)">
+                            + 이 날짜 예약
+                        </button>
+                    </div>
+                </div>
+
+                <div class="timeline-subbar">
+                    <span>빈 시간 셀을 클릭하면 해당 검출기와 시간으로 즉시 예약창이 열립니다.</span>
+                    <span>기본 슬롯: 1시간 (모달에서 30분 단위 세부 조정 가능)</span>
+                </div>
+
+                <div class="table-scroll-container">
+                    <table class="timeline-table">
+                        <thead>
+                            <tr id="timelineTableHeader"></tr>
+                        </thead>
+                        <tbody id="timelineTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================================================
+         모달 1: 예약 신청 / 수정 모달
+         ======================================================================== -->
+    <div id="bookingModal" class="modal-backdrop hidden">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="bookingModalTitle" class="modal-title">검출기 사용 예약 신청</h3>
+                <button type="button" class="stepper-btn" onclick="closeBookingModal()" aria-label="닫기">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <form id="bookingForm" class="modal-body" onsubmit="handleBookingSubmit(event)">
+                <input type="hidden" id="editBookingId">
+
+                <div class="form-group">
+                    <label class="form-label">검출기 선택 (Detector #1 ~ #9) <span class="required-star">*</span></label>
+                    <div id="modalDetectorSelector" class="modal-det-grid"></div>
+                </div>
+
+                <div class="grid-3">
+                    <div class="form-group">
+                        <label for="bookingDate" class="form-label">사용 날짜 <span class="required-star">*</span></label>
+                        <input type="date" id="bookingDate" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="startTime" class="form-label">시작 시간 <span class="required-star">*</span></label>
+                        <select id="startTime" class="form-control" required onchange="validateTimeRange()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="endTime" class="form-label">종료 시간 <span class="required-star">*</span></label>
+                        <select id="endTime" class="form-control" required></select>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="userName" class="form-label">신청자 성명 <span class="required-star">*</span></label>
+                        <input type="text" id="userName" class="form-control" required placeholder="예: 김연구 선임">
+                    </div>
+                    <div class="form-group">
+                        <label for="department" class="form-label">소속 / 과제번호 <span class="required-star">*</span></label>
+                        <input type="text" id="department" class="form-control" required placeholder="예: 방사선계측팀 / NRF-01">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="purpose" class="form-label">시료명 및 측정 목적 <span class="required-star">*</span></label>
+                    <textarea id="purpose" rows="2" class="form-control" required placeholder="예: HPGe 감마선 분광분석 - 환경시료 Cs-137 핵종 정량"></textarea>
+                </div>
+
+                <!-- 관리자 모드일 경우 즉시 승인 확정 체크박스 노출 -->
+                <div id="adminDirectApproveWrap" class="hidden" style="display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:8px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35);">
+                    <input type="checkbox" id="directApproveCheck" checked style="width:16px; height:16px; accent-color:#10b981;">
+                    <label for="directApproveCheck" style="font-size:0.8rem; color:#a7f3d0; font-weight:600; cursor:pointer;">
+                        관리자 권한으로 대기 없이 즉시 '승인 완료' 상태로 등록
+                    </label>
+                </div>
+
+                <div id="bookingErrorBox" class="alert-box alert-error hidden">
+                    <svg class="icon" style="color:#fb7185; margin-top:1px;" viewBox="0 0 24 24">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                        <line x1="12" y1="9" x2="12" y2="13"></line>
+                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                    <span id="bookingErrorText"></span>
+                </div>
+
+                <div id="userPendingNotice" class="alert-box alert-info">
+                    <svg class="icon" style="color:var(--accent-cyan); margin-top:1px;" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span>신규 예약은 <strong style="color:#fbbf24">승인 대기(Pending)</strong> 상태로 등록되며, 관리자 승인 후 최종 확정됩니다.</span>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeBookingModal()">취소</button>
+                    <button type="submit" class="btn btn-primary">예약 저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         모달 2: 예약 상세 조회 및 관리자 승인/반려 결재 모달
+         ======================================================================== -->
+    <div id="detailModal" class="modal-backdrop hidden">
+        <div class="modal-dialog modal-sm" style="max-width:460px;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span id="detailDetectorBadge" class="det-filter-btn active">Detector #1</span>
+                    <span id="detailStatusBadge" class="cal-event-badge status-pending" style="padding:3px 10px; font-weight:700;">승인 대기</span>
+                </div>
+                <button type="button" class="stepper-btn" onclick="closeDetailModal()" aria-label="닫기">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div>
+                    <div class="detail-row">
+                        <span style="color:var(--text-muted)">사용 일시</span>
+                        <strong id="detailDateTime"></strong>
+                    </div>
+                    <div class="detail-row">
+                        <span style="color:var(--text-muted)">신청자</span>
+                        <span id="detailUser" style="font-weight:600"></span>
+                    </div>
+                    <div class="detail-row">
+                        <span style="color:var(--text-muted)">소속 / 과제</span>
+                        <span id="detailDept"></span>
+                    </div>
+                    <div style="padding-top:10px;">
+                        <span style="color:var(--text-muted); font-size:0.8rem;">시료 및 측정 목적</span>
+                        <div id="detailPurpose" class="detail-purpose-box"></div>
+                    </div>
+                    <div id="detailRejectReasonBox" class="hidden" style="padding-top:10px;">
+                        <span style="color:#fb7185; font-size:0.78rem; font-weight:700;">반려 사유</span>
+                        <div id="detailRejectReason" class="alert-box alert-error" style="margin-top:4px;"></div>
+                    </div>
+                </div>
+
+                <!-- 관리자 전용 결재 컨트롤 -->
+                <div id="detailAdminControls" class="hidden" style="border-top:1px solid var(--border-color); padding-top:12px; display:flex; flex-direction:column; gap:10px;">
+                    <div style="font-size:0.8rem; font-weight:700; color:#fbbf24;">관리자 결재 및 일정 관리</div>
+                    <input type="text" id="rejectReasonInput" class="form-control" style="font-size:0.8rem;" placeholder="반려 시 사유 입력 (예: 장비 정기 교정 일정 중복)">
+                    <div class="grid-2">
+                        <button type="button" class="btn btn-approve" onclick="processApproval('approved')">승인 (Approve)</button>
+                        <button type="button" class="btn btn-reject" onclick="processApproval('rejected')">반려 (Reject)</button>
+                    </div>
+                    <div class="grid-2">
+                        <button type="button" class="btn btn-secondary" style="font-size:0.78rem;" onclick="editCurrentBooking()">일정 수정</button>
+                        <button type="button" class="btn btn-secondary" style="font-size:0.78rem; color:#fb7185;" onclick="deleteCurrentBooking()">예약 삭제</button>
+                    </div>
+                </div>
+
+                <div id="detailUserFooter" class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeDetailModal()">닫기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         모달 3: 관리자 PIN 인증 모달
+         ======================================================================== -->
+    <div id="adminAuthModal" class="modal-backdrop hidden">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title" style="color:#fbbf24;">관리자 모드 인증</h3>
+                <button type="button" class="stepper-btn" onclick="closeAdminAuthModal()" aria-label="닫기">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <form class="modal-body" onsubmit="verifyAdminPin(event)">
+                <p style="font-size:0.82rem; color:var(--text-secondary);">예약 승인/반려 및 검출기 설정을 위해 관리자 PIN 번호를 입력하세요.</p>
+                <div class="form-group">
+                    <input type="password" id="adminPinInput" maxlength="12" class="form-control" style="text-align:center; font-size:1.1rem; letter-spacing:0.25em; font-weight:700;" placeholder="PIN 입력">
+                    <span style="font-size:0.72rem; color:var(--text-muted); text-align:center;">※ 초기 기본 관리자 PIN: <strong style="color:#fbbf24">1234</strong></span>
+                </div>
+                <p id="pinErrorMsg" class="hidden" style="font-size:0.78rem; color:#fb7185; text-align:center; font-weight:600;">PIN 번호가 일치하지 않습니다.</p>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeAdminAuthModal()">취소</button>
+                    <button type="submit" class="btn" style="background:#f59e0b; color:#090d16;">관리자 전환</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         모달 4: 검출기 #1~#9 사양/이름 편집 모달 (관리자 전용)
+         ======================================================================== -->
+    <div id="detectorConfigModal" class="modal-backdrop hidden">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 class="modal-title">검출기 (#1 ~ #9) 장비 사양 편집</h3>
+                <button type="button" class="stepper-btn" onclick="closeDetectorConfigModal()">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <form class="modal-body" onsubmit="saveDetectorConfigs(event)">
+                <p style="font-size:0.78rem; color:var(--text-muted);">각 검출기 번호에 매칭되는 실제 실험실 장비명/사양을 수정할 수 있습니다.</p>
+                <div id="detectorConfigInputs" style="display:flex; flex-direction:column; gap:8px; max-height:360px; overflow-y:auto; padding-right:4px;"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeDetectorConfigModal()">취소</button>
+                    <button type="submit" class="btn btn-primary">사양 저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         모달 5: 관리자 PIN 변경 모달
+         ======================================================================== -->
+    <div id="pinChangeModal" class="modal-backdrop hidden">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title">관리자 PIN 번호 변경</h3>
+                <button type="button" class="stepper-btn" onclick="closePinChangeModal()">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <form class="modal-body" onsubmit="saveNewAdminPin(event)">
+                <div class="form-group">
+                    <label for="newAdminPinInput" class="form-label">새 관리자 PIN (4~12자리)</label>
+                    <input type="password" id="newAdminPinInput" minlength="4" maxlength="12" required class="form-control" placeholder="새 PIN 입력">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closePinChangeModal()">취소</button>
+                    <button type="submit" class="btn btn-primary">변경 저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================
+         모달 6: 공유폴더 공용 DB 파일 연결 및 동기화 설정 모달
+         ======================================================================== -->
+    <div id="sharedDbModal" class="modal-backdrop hidden">
+        <div class="modal-dialog" style="max-width:540px;">
+            <div class="modal-header">
+                <h3 class="modal-title" style="color:#22d3ee;">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>공유폴더 공용 DB 연결 (다중 이용자 · 관리자 연동)</span>
+                </h3>
+                <button type="button" class="stepper-btn" onclick="closeSharedDbModal()">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert-box alert-info" style="line-height:1.6;">
+                    <div>
+                        <strong style="color:#f8fafc;">공유폴더 직접 접근 안내 (네트워크 드라이브 · 공유폴더 지원)</strong><br>
+                        1. <strong>[동일/공유폴더 직접 선택]</strong>으로 현재 HTML 파일이 있는 폴더를 한 번만 지정하면 브라우저가 폴더 핸들을 영구 기억하여 재실행 시에도 <code style="color:#67e8f9;">NAA_HPGe_Schedule_DB.json</code>과 자동 연동됨.<br>
+                        2. 파일 단위로 직접 선택하려면 <strong>[공유 DB 파일 열기]</strong> 또는 <strong>[새 DB 파일 저장]</strong>을 사용함.
+                    </div>
+                </div>
+
+                <div style="background:var(--bg-body); border:1px solid var(--border-color); border-radius:10px; padding:12px; font-size:0.82rem;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <span style="color:var(--text-muted);">현재 연결 상태:</span>
+                        <strong id="modalDbStatusText" style="color:#fbbf24;">미연결 (브라우저 임시 저장)</strong>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <span style="color:var(--text-muted);">연결 경로 / 파일명:</span>
+                        <span id="modalDbFileName" style="font-family:var(--font-mono); color:#67e8f9;">-</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <span style="color:var(--text-muted);">최근 동기화 시각:</span>
+                        <span id="modalDbLastSync" style="font-family:var(--font-mono);">-</span>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary" onclick="connectSharedDirectory()" style="width:100%; padding:12px; font-size:0.9rem; background:linear-gradient(135deg, #0891b2, #2563eb);">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>1순위: HTML이 있는 동일/공유폴더 지정 (영구 자동 연동)</span>
+                </button>
+
+                <div class="grid-2">
+                    <button type="button" class="btn btn-secondary" onclick="connectExistingSharedDb()" style="padding:10px 12px; border-color:rgba(6,182,212,0.45); color:#67e8f9;">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                        </svg>
+                        <span>기존 DB 파일 열기 (.json)</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="createNewSharedDb()" style="padding:10px 12px; border-color:rgba(16,185,129,0.5); color:#6ee7b7;">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        <span>새 DB 파일 생성/저장</span>
+                    </button>
+                </div>
+
+                <!-- 브라우저 보안 정책으로 File System Access API가 차단된 환경(file:// 등)을 위한 폴백 입력 -->
+                <input type="file" id="fallbackDbFileInput" accept=".json" class="hidden" onchange="handleFallbackDbFileSelect(event)">
+
+                <div style="display:flex; align-items:center; justify-content:space-between; padding-top:6px; border-top:1px solid var(--border-color);">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:0.8rem; color:var(--text-secondary); cursor:pointer;">
+                        <input type="checkbox" id="autoSyncToggle" checked onchange="toggleAutoSyncInterval()" style="accent-color:#06b6d4; width:15px; height:15px;">
+                        <span>10초 주기 자동 동기화 (다른 이용자 신청 자동 감지)</span>
+                    </label>
+                    <button type="button" id="disconnectDbBtn" class="link-btn hidden" style="color:#fb7185;" onclick="disconnectSharedDb()">연결 해제</button>
+                </div>
+
+                <div class="alert-box alert-error" style="font-size:0.74rem; padding:8px 10px; line-height:1.5;">
+                    <span>※ <strong>윈도우 파일 탐색기에서 네트워크 공유폴더가 보이지 않는 경우:</strong><br>
+                    1) 파일 탐색기 주소창에 <code>\\공유서버IP\공유폴더명</code>을 직접 입력하여 엔터를 누르거나, 네트워크 드라이브(예: Z:)로 연결하면 목록에 즉시 표시됨.<br>
+                    2) Chrome/Edge에서 <code>file:///</code> 로컬 실행 시 보안 제한이 걸릴 경우 자동으로 호환 모드로 전환되어 파일 불러오기/내보내기가 동작함.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script>
+        // ============================================================================
+        // 1. 로컬 스토리지 키 및 기본 검출기(#1~#9) 정의
+        // ============================================================================
+        const STORAGE_KEY = 'offline_detector_schedule_v2';
+        const SPEC_STORAGE_KEY = 'offline_detector_specs_v2';
+        const PIN_STORAGE_KEY = 'offline_detector_admin_pin_v2';
+
+        const DEFAULT_DETECTORS = [
+            { id: 1, spec: 'HPGe Coaxial #1', dotColor: '#22d3ee' },
+            { id: 2, spec: 'HPGe Coaxial #2', dotColor: '#60a5fa' },
+            { id: 3, spec: 'HPGe Well-type', dotColor: '#818cf8' },
+            { id: 4, spec: 'Broad Energy Ge', dotColor: '#a78bfa' },
+            { id: 5, spec: 'NaI(Tl) 3x3" #1', dotColor: '#e879f9' },
+            { id: 6, spec: 'NaI(Tl) 3x3" #2', dotColor: '#f472b6' },
+            { id: 7, spec: 'Alpha Spectrometer', dotColor: '#fb923c' },
+            { id: 8, spec: 'Liquid Scintillation', dotColor: '#2dd4bf' },
+            { id: 9, spec: 'Neutron He-3 Array', dotColor: '#a3e635' }
+        ];
+
+        let DETECTORS = [];
+
+        // ============================================================================
+        // 2. 전역 상태 관리
+        // ============================================================================
+        const todayStr = formatDateISO(new Date());
+        let state = {
+            currentYear: new Date().getFullYear(),
+            currentMonth: new Date().getMonth(),
+            selectedDate: todayStr,
+            viewMode: 'split',
+            isAdmin: false,
+            selectedDetectors: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+            bookings: [],
+            activeDetailId: null
+        };
+
+        // ============================================================================
+        // 3. 초기화 및 데이터 로드/저장
+        // ============================================================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            loadDetectorSpecs();
+            loadBookings();
+            initDetectorFilters();
+            initTimeSelectOptions();
+            initModalDetectorRadios();
+            setViewMode('split');
+            renderAll();
+            await autoBootstrapSameFolderDb();
+        });
+
+        function formatDateISO(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getRelativeDateStr(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            return formatDateISO(d);
+        }
+
+        function getAdminPin() {
+            return localStorage.getItem(PIN_STORAGE_KEY) || '1234';
+        }
+
+        function loadDetectorSpecs() {
+            try {
+                const raw = localStorage.getItem(SPEC_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length === 9) {
+                        DETECTORS = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {}
+            DETECTORS = JSON.parse(JSON.stringify(DEFAULT_DETECTORS));
+        }
+
+        function saveDetectorSpecs() {
+            try {
+                localStorage.setItem(SPEC_STORAGE_KEY, JSON.stringify(DETECTORS));
+            } catch (e) {}
+        }
+
+        function getInitialDemoBookings() {
+            const d0 = getRelativeDateStr(0);
+            const d1 = getRelativeDateStr(1);
+            const d2 = getRelativeDateStr(2);
+            const dm1 = getRelativeDateStr(-1);
+
+            return [
+                {
+                    id: 'BK-1001',
+                    detectorId: 1,
+                    date: d0,
+                    startTime: '09:00',
+                    endTime: '13:00',
+                    userName: '김지훈 선임연구원',
+                    department: '환경방사능평가실 / ENV-04',
+                    purpose: 'HPGe 감마선 분광분석 - 해양 퇴적물 시료 Cs-134/137 정밀 측정',
+                    status: 'approved',
+                    rejectReason: ''
+                },
+                {
+                    id: 'BK-1002',
+                    detectorId: 2,
+                    date: d0,
+                    startTime: '10:00',
+                    endTime: '16:00',
+                    userName: '이서연 박사',
+                    department: '중성자응용연구부 / NAA-12',
+                    purpose: '중성자 방사화 분석(NAA) 단반감기 핵종 감마 계측',
+                    status: 'approved',
+                    rejectReason: ''
+                },
+                {
+                    id: 'BK-1003',
+                    detectorId: 3,
+                    date: d0,
+                    startTime: '13:00',
+                    endTime: '17:30',
+                    userName: '박민수 연구원',
+                    department: '핵연료주기기술팀',
+                    purpose: '극저준위 미량 시료 Well-type HPGe 백그라운드 및 효율 교정',
+                    status: 'pending',
+                    rejectReason: ''
+                },
+                {
+                    id: 'BK-1004',
+                    detectorId: 5,
+                    date: d0,
+                    startTime: '14:00',
+                    endTime: '18:00',
+                    userName: '최유진 학생연구원',
+                    department: '원자력공학과 협동과정',
+                    purpose: 'NaI(Tl) 섬광검출기 에너지 분해능 및 Co-60 스펙트럼 실습',
+                    status: 'pending',
+                    rejectReason: ''
+                },
+                {
+                    id: 'BK-1005',
+                    detectorId: 8,
+                    date: d0,
+                    startTime: '09:00',
+                    endTime: '18:00',
+                    userName: '정현우 책임연구원',
+                    department: '삼중수소분석실 / H3-09',
+                    purpose: '액체섬광계수기(LSC) 지하수 시료 H-3 베타선 연속 계측',
+                    status: 'approved',
+                    rejectReason: ''
+                },
+                {
+                    id: 'BK-1006',
+                    detectorId: 1,
+                    date: d1,
+                    startTime: '10:00',
+                    endTime: '15:00',
+                    userName: '강다혜 연구원',
+                    department: '방사선안전관리실',
+                    purpose: '표준선원(Eu-152) 이용 검출기 효율 곡선 정기 점검',
+                    status: 'pending',
+                    rejectReason: ''
+                },
+                {
+                    id: 'BK-1007',
+                    detectorId: 9,
+                    date: d2,
+                    startTime: '09:00',
+                    endTime: '17:00',
+                    userName: '오승환 선임',
+                    department: '중성자계측그룹',
+                    purpose: 'He-3 비례계수기 어레이 열중성자 선속 분포 측정',
+                    status: 'approved',
+                    rejectReason: ''
+                },
+                {
+                    id: 'BK-1008',
+                    detectorId: 4,
+                    date: dm1,
+                    startTime: '11:00',
+                    endTime: '15:00',
+                    userName: '한소희 연구원',
+                    department: '재료분석팀',
+                    purpose: '저에너지 X-선 및 감마선 동시 측정 테스트',
+                    status: 'rejected',
+                    rejectReason: '액체질소(LN2) 충진 및 진공 배기 점검 일정으로 사용 불가'
+                }
+            ];
+        }
+
+        function loadBookings() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    state.bookings = JSON.parse(raw);
+                } else {
+                    state.bookings = [];
+                }
+            } catch (e) {
+                state.bookings = [];
+            }
+        }
+
+        async function saveBookings(skipSharedWrite = false) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.bookings));
+            } catch (e) {
+                showToast('로컬 저장소 저장 중 오류가 발생했습니다.', 'error');
+            }
+            if (!skipSharedWrite && sharedDbHandle) {
+                await writeSharedDbFile();
+            }
+        }
+
+        function resetDemoData() {
+            state.bookings = getInitialDemoBookings();
+            saveBookings();
+            renderAll();
+            toggleExportMenu(false);
+            showToast('샘플 데이터로 초기화되었습니다.', 'info');
+        }
+
+        // ============================================================================
+        // 4. 필터, 시간 셀렉트, 모달 라디오 초기화
+        // ============================================================================
+        function initDetectorFilters() {
+            const container = document.getElementById('detectorFilterBar');
+            container.innerHTML = DETECTORS.map(det => {
+                const isSelected = state.selectedDetectors.includes(det.id);
+                return `
+                    <button type="button" onclick="toggleDetectorFilter(${det.id})"
+                        class="det-filter-btn det-${det.id} ${isSelected ? 'active' : ''}">
+                        <span class="det-dot" style="background-color:${isSelected ? det.dotColor : '#475569'}"></span>
+                        <span>#${det.id}</span>
+                        <span style="font-size:0.7rem; opacity:0.8; font-weight:400;">(${escapeHTML(det.spec.split(' ')[0])})</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function toggleDetectorFilter(detId) {
+            const idx = state.selectedDetectors.indexOf(detId);
+            if (idx > -1) {
+                if (state.selectedDetectors.length === 1) {
+                    showToast('최소 1개 이상의 검출기를 선택해야 합니다.', 'warning');
+                    return;
+                }
+                state.selectedDetectors.splice(idx, 1);
+            } else {
+                state.selectedDetectors.push(detId);
+                state.selectedDetectors.sort((a, b) => a - b);
+            }
+            initDetectorFilters();
+            renderAll();
+        }
+
+        function selectAllDetectors() {
+            state.selectedDetectors = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+            initDetectorFilters();
+            renderAll();
+        }
+
+        function initTimeSelectOptions() {
+            const startSelect = document.getElementById('startTime');
+            const endSelect = document.getElementById('endTime');
+            let startOpts = '';
+            let endOpts = '';
+
+            for (let h = 0; h < 24; h++) {
+                for (let m of [0, 30]) {
+                    const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                    startOpts += `<option value="${t}">${t}</option>`;
+                }
+            }
+            for (let h = 0; h <= 24; h++) {
+                for (let m of [0, 30]) {
+                    if (h === 0 && m === 0) continue;
+                    if (h === 24 && m === 30) continue;
+                    const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                    endOpts += `<option value="${t}">${t}</option>`;
+                }
+            }
+            startSelect.innerHTML = startOpts;
+            endSelect.innerHTML = endOpts;
+        }
+
+        function initModalDetectorRadios() {
+            const container = document.getElementById('modalDetectorSelector');
+            container.innerHTML = DETECTORS.map(det => `
+                <label class="det-radio-label">
+                    <input type="radio" name="detectorRadio" value="${det.id}" ${det.id === 1 ? 'checked' : ''}>
+                    <div class="det-radio-box">
+                        <div style="font-size:0.78rem; font-weight:700; display:flex; align-items:center; justify-content:center; gap:5px;">
+                            <span class="det-dot" style="background-color:${det.dotColor}"></span>
+                            <span>#${det.id}</span>
+                        </div>
+                        <div style="font-size:0.68rem; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            ${escapeHTML(det.spec)}
+                        </div>
+                    </div>
+                </label>
+            `).join('');
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ============================================================================
+        // 5. 전체 화면 렌더링
+        // ============================================================================
+        function renderAll() {
+            updateDateHeaderLabel();
+            renderCalendar();
+            renderTimeline();
+            renderAdminQueue();
+            updateStats();
+        }
+
+        function updateDateHeaderLabel() {
+            const label = document.getElementById('currentDateLabel');
+            if (state.viewMode === 'timeline') {
+                label.textContent = state.selectedDate;
+            } else {
+                label.textContent = `${state.currentYear}년 ${state.currentMonth + 1}월`;
+            }
+            document.getElementById('selectedDateDisplay').textContent = state.selectedDate;
+        }
+
+        function updateStats() {
+            const filtered = state.bookings.filter(b => state.selectedDetectors.includes(b.detectorId) && b.status !== 'rejected');
+            const selectedDayCount = filtered.filter(b => b.date === state.selectedDate).length;
+            const monthPrefix = `${state.currentYear}-${String(state.currentMonth + 1).padStart(2, '0')}`;
+            const monthCount = filtered.filter(b => b.date.startsWith(monthPrefix)).length;
+
+            document.getElementById('statSelectedDayCount').textContent = `${selectedDayCount}건`;
+            document.getElementById('statMonthCount').textContent = `${monthCount}건`;
+
+            const pendingCount = state.bookings.filter(b => b.status === 'pending').length;
+            const badge = document.getElementById('pendingBadgeCount');
+            if (pendingCount > 0) {
+                badge.textContent = pendingCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // ============================================================================
+        // 6. 월간 달력 렌더링
+        // ============================================================================
+        function renderCalendar() {
+            const grid = document.getElementById('calendarDaysGrid');
+            const year = state.currentYear;
+            const month = state.currentMonth;
+
+            const firstDayOfWeek = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const prevMonthDays = new Date(year, month, 0).getDate();
+
+            let cellsHtml = '';
+
+            for (let i = firstDayOfWeek - 1; i >= 0; i--) {
+                const dayNum = prevMonthDays - i;
+                cellsHtml += `<div class="cal-cell other-month"><span class="cal-day-num">${dayNum}</span></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isSelected = dateStr === state.selectedDate;
+                const isToday = dateStr === todayStr;
+                const dayOfWeek = new Date(year, month, day).getDay();
+
+                const dayBookings = state.bookings
+                    .filter(b => b.date === dateStr && state.selectedDetectors.includes(b.detectorId))
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+                let numColor = '';
+                if (!isToday) {
+                    if (dayOfWeek === 0) numColor = 'color:#fb7185;';
+                    if (dayOfWeek === 6) numColor = 'color:#22d3ee;';
+                }
+
+                const visibleBookings = dayBookings.slice(0, 3);
+                const hiddenCount = dayBookings.length - visibleBookings.length;
+
+                const badgesHtml = visibleBookings.map(b => {
+                    const det = DETECTORS.find(d => d.id === b.detectorId);
+                    const statusClass = b.status === 'approved' ? 'status-approved' : (b.status === 'pending' ? 'status-pending' : 'status-rejected');
+                    return `
+                        <div class="cal-event-badge ${statusClass}"
+                             onclick="event.stopPropagation(); openDetailModal('${b.id}')"
+                             title="[#${b.detectorId}] ${b.startTime}~${b.endTime} ${escapeHTML(b.userName)} (${getStatusLabel(b.status)})">
+                            <span class="det-dot" style="width:6px; height:6px; background-color:${det.dotColor}"></span>
+                            <strong>#${b.detectorId}</strong>
+                            <span>${b.startTime} ${escapeHTML(b.userName)}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                cellsHtml += `
+                    <div class="cal-cell ${isSelected ? 'selected' : ''}" onclick="selectDate('${dateStr}')">
+                        <div class="cal-cell-top">
+                            <span class="cal-day-num ${isToday ? 'today' : ''}" style="${numColor}">${day}</span>
+                            ${dayBookings.length > 0 ? `<span class="cal-count-tag">${dayBookings.length}건</span>` : ''}
+                        </div>
+                        <div class="cal-events">
+                            ${badgesHtml}
+                            ${hiddenCount > 0 ? `<div style="font-size:0.68rem; color:var(--accent-cyan); font-weight:600; padding-left:4px;">+${hiddenCount}건 더보기</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const totalCells = firstDayOfWeek + daysInMonth;
+            const remainingCells = (7 - (totalCells % 7)) % 7;
+            for (let i = 1; i <= remainingCells; i++) {
+                cellsHtml += `<div class="cal-cell other-month"><span class="cal-day-num">${i}</span></div>`;
+            }
+
+            grid.innerHTML = cellsHtml;
+        }
+
+        function selectDate(dateStr) {
+            state.selectedDate = dateStr;
+            const [y, m] = dateStr.split('-').map(Number);
+            state.currentYear = y;
+            state.currentMonth = m - 1;
+            renderAll();
+        }
+
+        // ============================================================================
+        // 7. 일간 시간별 타임라인 매트릭스 렌더링
+        // ============================================================================
+        function timeToMinutes(timeStr) {
+            const [h, m] = timeStr.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function renderTimeline() {
+            const headerRow = document.getElementById('timelineTableHeader');
+            const tbody = document.getElementById('timelineTableBody');
+            const rangeMode = document.getElementById('timeRangeSelect').value;
+
+            const startHour = rangeMode === 'work' ? 8 : 0;
+            const endHour = rangeMode === 'work' ? 20 : 24;
+
+            const activeDetectors = DETECTORS.filter(d => state.selectedDetectors.includes(d.id));
+
+            headerRow.innerHTML = `
+                <th class="sticky-col" style="font-size:0.78rem; color:var(--text-muted);">시간</th>
+                ${activeDetectors.map(det => `
+                    <th>
+                        <div style="display:flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:700;">
+                            <span class="det-dot" style="background-color:${det.dotColor}"></span>
+                            <span>#${det.id}</span>
+                        </div>
+                        <div style="font-size:0.68rem; color:var(--text-muted); font-weight:400; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            ${escapeHTML(det.spec)}
+                        </div>
+                    </th>
+                `).join('')}
+            `;
+
+            const dayBookings = state.bookings.filter(b => b.date === state.selectedDate);
+            let rowsHtml = '';
+
+            for (let h = startHour; h < endHour; h++) {
+                const slotStartMin = h * 60;
+                const slotEndMin = (h + 1) * 60;
+                const hourLabel = `${String(h).padStart(2, '0')}:00`;
+                const nextHourLabel = `${String(h + 1).padStart(2, '0')}:00`;
+
+                rowsHtml += `<tr>`;
+                rowsHtml += `<td class="sticky-col time-cell">${hourLabel}</td>`;
+
+                activeDetectors.forEach(det => {
+                    const matched = dayBookings.filter(b => {
+                        if (b.detectorId !== det.id || b.status === 'rejected') return false;
+                        const bStart = timeToMinutes(b.startTime);
+                        const bEnd = timeToMinutes(b.endTime);
+                        return bStart < slotEndMin && bEnd > slotStartMin;
+                    });
+
+                    if (matched.length > 0) {
+                        const b = matched[0];
+                        const isStartSlot = timeToMinutes(b.startTime) >= slotStartMin && timeToMinutes(b.startTime) < slotEndMin;
+                        const isApproved = b.status === 'approved';
+                        const slotClass = isApproved ? 'slot-booked-approved' : 'slot-booked-pending';
+
+                        rowsHtml += `
+                            <td class="slot-cell-booked ${slotClass}" onclick="openDetailModal('${b.id}')">
+                                ${isStartSlot ? `
+                                    <div style="font-size:0.75rem; font-weight:700; display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                                        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(b.userName)}</span>
+                                        <span style="font-size:0.64rem; padding:1px 4px; border-radius:3px; background:rgba(0,0,0,0.25);">
+                                            ${isApproved ? '승인' : '대기'}
+                                        </span>
+                                    </div>
+                                    <div style="font-size:0.68rem; opacity:0.85;">${b.startTime}~${b.endTime}</div>
+                                ` : `
+                                    <div style="font-size:0.68rem; opacity:0.7;">↳ ${escapeHTML(b.userName)}</div>
+                                `}
+                            </td>
+                        `;
+                    } else {
+                        rowsHtml += `
+                            <td class="slot-cell-empty"
+                                onclick="openBookingModal('${state.selectedDate}', ${det.id}, '${hourLabel}', '${nextHourLabel}')"
+                                title="클릭하여 Detector #${det.id} (${hourLabel}~${nextHourLabel}) 예약">
+                                <span class="add-hint">+ 예약</span>
+                            </td>
+                        `;
+                    }
+                });
+
+                rowsHtml += `</tr>`;
+            }
+
+            tbody.innerHTML = rowsHtml;
+        }
+
+        // ============================================================================
+        // 8. 뷰 모드 및 날짜 이동
+        // ============================================================================
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            const grid = document.getElementById('workspaceGrid');
+            const calSec = document.getElementById('calendarSection');
+            const timeSec = document.getElementById('timelineSection');
+
+            ['split', 'calendar', 'timeline'].forEach(m => {
+                const btn = document.getElementById('btnView' + m.charAt(0).toUpperCase() + m.slice(1));
+                btn.classList.toggle('active', m === mode);
+            });
+
+            if (mode === 'split') {
+                grid.classList.remove('single-col');
+                calSec.classList.remove('hidden');
+                timeSec.classList.remove('hidden');
+            } else if (mode === 'calendar') {
+                grid.classList.add('single-col');
+                calSec.classList.remove('hidden');
+                timeSec.classList.add('hidden');
+            } else if (mode === 'timeline') {
+                grid.classList.add('single-col');
+                calSec.classList.add('hidden');
+                timeSec.classList.remove('hidden');
+            }
+            updateDateHeaderLabel();
+        }
+
+        function navigateDate(delta) {
+            if (state.viewMode === 'timeline') {
+                const d = new Date(state.selectedDate);
+                d.setDate(d.getDate() + delta);
+                selectDate(formatDateISO(d));
+            } else {
+                let newMonth = state.currentMonth + delta;
+                let newYear = state.currentYear;
+                if (newMonth < 0) {
+                    newMonth = 11;
+                    newYear--;
+                } else if (newMonth > 11) {
+                    newMonth = 0;
+                    newYear++;
+                }
+                state.currentMonth = newMonth;
+                state.currentYear = newYear;
+                renderAll();
+            }
+        }
+
+        function goToToday() {
+            const now = new Date();
+            state.currentYear = now.getFullYear();
+            state.currentMonth = now.getMonth();
+            state.selectedDate = formatDateISO(now);
+            renderAll();
+        }
+
+        // ============================================================================
+        // 9. 예약 신청/수정 및 충돌 방지
+        // ============================================================================
+        function openBookingModal(dateStr = state.selectedDate, detectorId = 1, startTime = '09:00', endTime = '12:00', editId = null) {
+            const modal = document.getElementById('bookingModal');
+            document.getElementById('bookingErrorBox').classList.add('hidden');
+            document.getElementById('editBookingId').value = editId || '';
+            document.getElementById('bookingModalTitle').textContent = editId ? '검출기 예약 일정 수정' : '검출기 사용 예약 신청';
+
+            const adminDirectWrap = document.getElementById('adminDirectApproveWrap');
+            const userNotice = document.getElementById('userPendingNotice');
+            if (state.isAdmin && !editId) {
+                adminDirectWrap.classList.remove('hidden');
+                userNotice.classList.add('hidden');
+            } else {
+                adminDirectWrap.classList.add('hidden');
+                userNotice.classList.toggle('hidden', Boolean(editId));
+            }
+
+            if (editId) {
+                const target = state.bookings.find(b => b.id === editId);
+                if (target) {
+                    document.querySelector(`input[name="detectorRadio"][value="${target.detectorId}"]`).checked = true;
+                    document.getElementById('bookingDate').value = target.date;
+                    document.getElementById('startTime').value = target.startTime;
+                    document.getElementById('endTime').value = target.endTime;
+                    document.getElementById('userName').value = target.userName;
+                    document.getElementById('department').value = target.department;
+                    document.getElementById('purpose').value = target.purpose;
+                }
+            } else {
+                document.querySelector(`input[name="detectorRadio"][value="${detectorId}"]`).checked = true;
+                document.getElementById('bookingDate').value = dateStr;
+                document.getElementById('startTime').value = startTime;
+                document.getElementById('endTime').value = endTime;
+                document.getElementById('userName').value = '';
+                document.getElementById('department').value = '';
+                document.getElementById('purpose').value = '';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeBookingModal() {
+            document.getElementById('bookingModal').classList.add('hidden');
+        }
+
+        function validateTimeRange() {
+            const start = document.getElementById('startTime').value;
+            const endSelect = document.getElementById('endTime');
+            if (timeToMinutes(endSelect.value) <= timeToMinutes(start)) {
+                const nextMin = Math.min(timeToMinutes(start) + 60, 24 * 60);
+                const nh = String(Math.floor(nextMin / 60)).padStart(2, '0');
+                const nm = String(nextMin % 60).padStart(2, '0');
+                endSelect.value = `${nh}:${nm}`;
+            }
+        }
+
+        function handleBookingSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editBookingId').value;
+            const detectorId = Number(document.querySelector('input[name="detectorRadio"]:checked').value);
+            const date = document.getElementById('bookingDate').value;
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            const userName = document.getElementById('userName').value.trim();
+            const department = document.getElementById('department').value.trim();
+            const purpose = document.getElementById('purpose').value.trim();
+
+            const startMin = timeToMinutes(startTime);
+            const endMin = timeToMinutes(endTime);
+
+            if (endMin <= startMin) {
+                showBookingError('종료 시간은 시작 시간보다 늦어야 합니다.');
+                return;
+            }
+
+            const conflict = state.bookings.find(b => {
+                if (editId && b.id === editId) return false;
+                if (b.detectorId !== detectorId || b.date !== date || b.status === 'rejected') return false;
+                const bStart = timeToMinutes(b.startTime);
+                const bEnd = timeToMinutes(b.endTime);
+                return startMin < bEnd && endMin > bStart;
+            });
+
+            if (conflict) {
+                showBookingError(
+                    `Detector #${detectorId}번은 해당 시간대에 이미 예약이 등록되어 있습니다. ` +
+                    `(${conflict.startTime}~${conflict.endTime}, ${conflict.userName} - ${getStatusLabel(conflict.status)})`
+                );
+                return;
+            }
+
+            // 공유 DB가 연결된 경우 저장 직전 최신 파일을 먼저 병합하여 동시 신청 덮어쓰기 방지
+            if (sharedDbHandle) {
+                syncSharedDbNow(false);
+            }
+
+            const nowIso = new Date().toISOString();
+            if (editId) {
+                const idx = state.bookings.findIndex(b => b.id === editId);
+                if (idx > -1) {
+                    state.bookings[idx] = {
+                        ...state.bookings[idx],
+                        detectorId, date, startTime, endTime, userName, department, purpose,
+                        updatedAt: nowIso
+                    };
+                    showToast('예약 일정이 수정되었습니다.', 'success');
+                }
+            } else {
+                const directApprove = state.isAdmin && document.getElementById('directApproveCheck').checked;
+                const newBooking = {
+                    id: 'BK-' + Date.now().toString().slice(-6) + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
+                    detectorId,
+                    date,
+                    startTime,
+                    endTime,
+                    userName,
+                    department,
+                    purpose,
+                    status: directApprove ? 'approved' : 'pending',
+                    rejectReason: '',
+                    createdAt: nowIso,
+                    updatedAt: nowIso
+                };
+                state.bookings.push(newBooking);
+                showToast(
+                    directApprove
+                        ? `Detector #${detectorId} 일정이 관리자 권한으로 즉시 확정되었습니다.`
+                        : `Detector #${detectorId} 예약 신청 완료 (관리자 승인 대기중)`,
+                    'success'
+                );
+            }
+
+            saveBookings();
+            selectDate(date);
+            closeBookingModal();
+        }
+
+        function showBookingError(msg) {
+            const box = document.getElementById('bookingErrorBox');
+            document.getElementById('bookingErrorText').textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        // ============================================================================
+        // 10. 관리자 인증 및 승인 대기열 관리
+        // ============================================================================
+        function handleAdminToggle() {
+            if (state.isAdmin) {
+                state.isAdmin = false;
+                updateAdminUI();
+                showToast('일반 사용자 모드로 전환되었습니다.', 'info');
+            } else {
+                document.getElementById('adminPinInput').value = '';
+                document.getElementById('pinErrorMsg').classList.add('hidden');
+                document.getElementById('adminAuthModal').classList.remove('hidden');
+                setTimeout(() => document.getElementById('adminPinInput').focus(), 80);
+            }
+        }
+
+        function closeAdminAuthModal() {
+            document.getElementById('adminAuthModal').classList.add('hidden');
+        }
+
+        function verifyAdminPin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('adminPinInput').value;
+            if (pin === getAdminPin()) {
+                state.isAdmin = true;
+                closeAdminAuthModal();
+                updateAdminUI();
+                showToast('관리자 모드가 활성화되었습니다.', 'success');
+            } else {
+                document.getElementById('pinErrorMsg').classList.remove('hidden');
+            }
+        }
+
+        function updateAdminUI() {
+            const btn = document.getElementById('toggleAdminBtn');
+            const btnText = document.getElementById('adminBtnText');
+            const panel = document.getElementById('adminPanel');
+
+            if (state.isAdmin) {
+                btn.classList.add('btn-admin-active');
+                btnText.textContent = '관리자 모드 ON';
+                panel.classList.remove('hidden');
+            } else {
+                btn.classList.remove('btn-admin-active');
+                btnText.textContent = '일반 사용자 모드';
+                panel.classList.add('hidden');
+            }
+            renderAll();
+        }
+
+        function renderAdminQueue() {
+            const container = document.getElementById('pendingListContainer');
+            const countSpan = document.getElementById('adminPanelCount');
+            const pendings = state.bookings
+                .filter(b => b.status === 'pending')
+                .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+            countSpan.textContent = `${pendings.length}건`;
+
+            if (pendings.length === 0) {
+                container.innerHTML = `
+                    <div style="grid-column:1/-1; padding:14px; text-align:center; font-size:0.8rem; color:var(--text-muted); background:var(--bg-body); border-radius:10px; border:1px solid var(--border-color);">
+                        현재 승인 대기 중인 예약 신청 건이 없습니다.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = pendings.map(b => {
+                const det = DETECTORS.find(d => d.id === b.detectorId);
+                return `
+                    <div class="pending-card">
+                        <div>
+                            <div class="pending-card-top">
+                                <span class="det-filter-btn det-${b.detectorId} active" style="padding:3px 8px; font-size:0.74rem;">
+                                    <span class="det-dot" style="background-color:${det.dotColor}"></span>
+                                    Detector #${b.detectorId}
+                                </span>
+                                <span style="font-family:var(--font-mono); font-size:0.76rem; font-weight:700; color:var(--accent-cyan);">
+                                    ${b.date} | ${b.startTime}~${b.endTime}
+                                </span>
+                            </div>
+                            <div style="font-size:0.86rem; font-weight:700;">
+                                ${escapeHTML(b.userName)}
+                                <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted);">(${escapeHTML(b.department)})</span>
+                            </div>
+                            <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px;">${escapeHTML(b.purpose)}</p>
+                        </div>
+                        <div class="pending-card-actions">
+                            <button type="button" class="btn btn-approve" style="flex:1; padding:6px 10px; font-size:0.78rem;" onclick="quickApprove('${b.id}')">
+                                즉시 승인
+                            </button>
+                            <button type="button" class="btn btn-secondary" style="padding:6px 12px; font-size:0.78rem;" onclick="openDetailModal('${b.id}')">
+                                상세 / 반려
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function quickApprove(id) {
+            const idx = state.bookings.findIndex(b => b.id === id);
+            if (idx > -1) {
+                state.bookings[idx].status = 'approved';
+                state.bookings[idx].rejectReason = '';
+                state.bookings[idx].updatedAt = new Date().toISOString();
+                saveBookings();
+                renderAll();
+                showToast(`예약(${state.bookings[idx].userName})이 승인되었습니다.`, 'success');
+            }
+        }
+
+        // ============================================================================
+        // 11. 상세 모달 및 관리자 결재/편집/PIN 변경
+        // ============================================================================
+        function getStatusLabel(status) {
+            if (status === 'approved') return '승인 완료';
+            if (status === 'pending') return '승인 대기';
+            return '반려됨';
+        }
+
+        function openDetailModal(id) {
+            const b = state.bookings.find(item => item.id === id);
+            if (!b) return;
+            state.activeDetailId = id;
+
+            const det = DETECTORS.find(d => d.id === b.detectorId);
+            const detBadge = document.getElementById('detailDetectorBadge');
+            detBadge.className = `det-filter-btn det-${b.detectorId} active`;
+            detBadge.innerHTML = `<span class="det-dot" style="background-color:${det.dotColor}"></span> Detector #${b.detectorId} (${escapeHTML(det.spec)})`;
+
+            const statusBadge = document.getElementById('detailStatusBadge');
+            statusBadge.textContent = getStatusLabel(b.status);
+            statusBadge.className = 'cal-event-badge ' + (
+                b.status === 'approved' ? 'status-approved' : (b.status === 'pending' ? 'status-pending' : 'status-rejected')
+            );
+            statusBadge.style.padding = '3px 10px';
+            statusBadge.style.fontWeight = '700';
+
+            document.getElementById('detailDateTime').textContent = `${b.date} (${b.startTime} ~ ${b.endTime})`;
+            document.getElementById('detailUser').textContent = b.userName;
+            document.getElementById('detailDept').textContent = b.department;
+            document.getElementById('detailPurpose').textContent = b.purpose;
+
+            const rejectBox = document.getElementById('detailRejectReasonBox');
+            if (b.status === 'rejected' && b.rejectReason) {
+                document.getElementById('detailRejectReason').textContent = b.rejectReason;
+                rejectBox.classList.remove('hidden');
+            } else {
+                rejectBox.classList.add('hidden');
+            }
+
+            document.getElementById('rejectReasonInput').value = b.rejectReason || '';
+
+            const adminControls = document.getElementById('detailAdminControls');
+            const userFooter = document.getElementById('detailUserFooter');
+            if (state.isAdmin) {
+                adminControls.classList.remove('hidden');
+                userFooter.classList.add('hidden');
+            } else {
+                adminControls.classList.add('hidden');
+                userFooter.classList.remove('hidden');
+            }
+
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+            state.activeDetailId = null;
+        }
+
+        function processApproval(newStatus) {
+            if (!state.activeDetailId) return;
+            const idx = state.bookings.findIndex(b => b.id === state.activeDetailId);
+            if (idx === -1) return;
+
+            const reason = document.getElementById('rejectReasonInput').value.trim();
+            if (newStatus === 'rejected' && !reason) {
+                showToast('반려 사유를 입력해주세요.', 'warning');
+                document.getElementById('rejectReasonInput').focus();
+                return;
+            }
+
+            state.bookings[idx].status = newStatus;
+            state.bookings[idx].rejectReason = newStatus === 'rejected' ? reason : '';
+            state.bookings[idx].updatedAt = new Date().toISOString();
+
+            saveBookings();
+            closeDetailModal();
+            renderAll();
+            showToast(newStatus === 'approved' ? '예약이 승인 처리되었습니다.' : '예약이 반려 처리되었습니다.', newStatus === 'approved' ? 'success' : 'info');
+        }
+
+        function editCurrentBooking() {
+            const id = state.activeDetailId;
+            closeDetailModal();
+            openBookingModal(null, null, null, null, id);
+        }
+
+        function deleteCurrentBooking() {
+            if (!state.activeDetailId) return;
+            deletedBookingIds.add(state.activeDetailId);
+            state.bookings = state.bookings.filter(b => b.id !== state.activeDetailId);
+            saveBookings();
+            closeDetailModal();
+            renderAll();
+            showToast('예약 일정이 삭제되었습니다.', 'info');
+        }
+
+        // 검출기 #1~#9 사양 편집 모달
+        function openDetectorConfigModal() {
+            const container = document.getElementById('detectorConfigInputs');
+            container.innerHTML = DETECTORS.map(det => `
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="det-filter-btn det-${det.id} active" style="min-width:98px; justify-content:center;">
+                        <span class="det-dot" style="background-color:${det.dotColor}"></span>
+                        Detector #${det.id}
+                    </span>
+                    <input type="text" id="det-spec-input-${det.id}" class="form-control" value="${escapeHTML(det.spec)}" required>
+                </div>
+            `).join('');
+            document.getElementById('detectorConfigModal').classList.remove('hidden');
+        }
+
+        function closeDetectorConfigModal() {
+            document.getElementById('detectorConfigModal').classList.add('hidden');
+        }
+
+        function saveDetectorConfigs(e) {
+            e.preventDefault();
+            DETECTORS.forEach(det => {
+                const val = document.getElementById(`det-spec-input-${det.id}`).value.trim();
+                if (val) det.spec = val;
+            });
+            saveDetectorSpecs();
+            if (sharedDbHandle) writeSharedDbFile();
+            initDetectorFilters();
+            initModalDetectorRadios();
+            renderAll();
+            closeDetectorConfigModal();
+            showToast('검출기 장비 사양이 업데이트되었습니다.', 'success');
+        }
+
+        // 관리자 PIN 변경 모달
+        function openPinChangeModal() {
+            document.getElementById('newAdminPinInput').value = '';
+            document.getElementById('pinChangeModal').classList.remove('hidden');
+        }
+
+        function closePinChangeModal() {
+            document.getElementById('pinChangeModal').classList.add('hidden');
+        }
+
+        function saveNewAdminPin(e) {
+            e.preventDefault();
+            const newPin = document.getElementById('newAdminPinInput').value.trim();
+            if (newPin.length < 4) {
+                showToast('PIN 번호는 최소 4자리 이상이어야 합니다.', 'warning');
+                return;
+            }
+            localStorage.setItem(PIN_STORAGE_KEY, newPin);
+            if (sharedDbHandle) writeSharedDbFile();
+            closePinChangeModal();
+            showToast('관리자 PIN 번호가 변경되었습니다.', 'success');
+        }
+
+        // ============================================================================
+        // 12. 오프라인 파일 백업(CSV/JSON) 및 불러오기
+        // ============================================================================
+        function toggleExportMenu(forceState) {
+            const menu = document.getElementById('exportMenu');
+            if (typeof forceState === 'boolean') {
+                menu.classList.toggle('hidden', !forceState);
+            } else {
+                menu.classList.toggle('hidden');
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('exportMenu');
+            const btn = document.getElementById('exportMenuBtn');
+            if (!menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function exportCSV() {
+            const headers = ['예약ID', '검출기번호', '장비사양', '날짜', '시작시간', '종료시간', '신청자', '소속/과제', '측정목적', '승인상태', '반려사유'];
+            const rows = state.bookings.map(b => {
+                const det = DETECTORS.find(d => d.id === b.detectorId);
+                return [
+                    b.id,
+                    `Detector #${b.detectorId}`,
+                    `"${(det ? det.spec : '').replace(/"/g, '""')}"`,
+                    b.date,
+                    b.startTime,
+                    b.endTime,
+                    `"${b.userName.replace(/"/g, '""')}"`,
+                    `"${b.department.replace(/"/g, '""')}"`,
+                    `"${b.purpose.replace(/"/g, '""')}"`,
+                    getStatusLabel(b.status),
+                    `"${(b.rejectReason || '').replace(/"/g, '""')}"`
+                ];
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            downloadFile(csvContent, `detector_schedule_${todayStr}.csv`, 'text/csv;charset=utf-8;');
+            toggleExportMenu(false);
+            showToast('CSV 파일이 저장되었습니다.', 'success');
+        }
+
+        function exportJSON() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                detectors: DETECTORS,
+                bookings: state.bookings
+            };
+            const jsonStr = JSON.stringify(payload, null, 2);
+            downloadFile(jsonStr, `detector_schedule_backup_${todayStr}.json`, 'application/json');
+            toggleExportMenu(false);
+            showToast('JSON 백업 파일이 저장되었습니다.', 'success');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed)) {
+                        state.bookings = parsed;
+                    } else if (parsed && Array.isArray(parsed.bookings)) {
+                        state.bookings = parsed.bookings;
+                        if (Array.isArray(parsed.detectors) && parsed.detectors.length === 9) {
+                            DETECTORS = parsed.detectors;
+                            saveDetectorSpecs();
+                            initDetectorFilters();
+                            initModalDetectorRadios();
+                        }
+                    } else {
+                        showToast('올바른 형식의 백업 파일이 아닙니다.', 'error');
+                        return;
+                    }
+                    saveBookings();
+                    renderAll();
+                    showToast(`총 ${state.bookings.length}건의 예약 데이터를 불러왔습니다.`, 'success');
+                } catch (err) {
+                    showToast('JSON 파일 읽기 중 오류가 발생했습니다.', 'error');
+                }
+                event.target.value = '';
+                toggleExportMenu(false);
+            };
+            reader.readAsText(file);
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // ============================================================================
+        // 13. 오프라인 토스트 알림
+        // ============================================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast-item toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 260);
+            }, 3200);
+        }
+
+        // ============================================================================
+        // 14. 동일 폴더 공용 JSON DB (NAA_HPGe_Schedule_DB.json) 자동 연동 및 동기화 엔진
+        // ============================================================================
+        const DEFAULT_SHARED_DB_FILENAME = 'NAA_HPGe_Schedule_DB.json';
+        const IDB_NAME = 'NAA_HPGe_SharedDb_Store';
+        const IDB_STORE = 'handles';
+        let sharedDirHandle = null;
+        let sharedDbHandle = null;
+        let cachedPersistedHandle = null;
+        let sameFolderReadMode = false;
+        let sharedDbLastModified = 0;
+        let lastFetchedJsonHash = '';
+        let autoSyncTimer = null;
+        let isSyncingNow = false;
+        let deletedBookingIds = new Set();
+
+        function openHandleIDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('IndexedDB 미지원'));
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE);
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveHandleToIDB(type, handle) {
+            try {
+                const db = await openHandleIDB();
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put({ type, handle, savedAt: Date.now() }, 'primarySharedHandle');
+            } catch (e) {}
+        }
+
+        async function loadHandleFromIDB() {
+            try {
+                const db = await openHandleIDB();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(IDB_STORE, 'readonly');
+                    const req = tx.objectStore(IDB_STORE).get('primarySharedHandle');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function clearHandleFromIDB() {
+            try {
+                const db = await openHandleIDB();
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).delete('primarySharedHandle');
+            } catch (e) {}
+        }
+
+        function applyRemoteJsonPayload(remoteData, isInitialConnect = false, notifyUser = false) {
+            const remoteBookings = Array.isArray(remoteData) ? remoteData : (remoteData.bookings || []);
+            const remoteDeleted = Array.isArray(remoteData.deletedIds) ? remoteData.deletedIds : [];
+            remoteDeleted.forEach(id => deletedBookingIds.add(id));
+
+            if (isInitialConnect) {
+                state.bookings = remoteBookings.filter(b => !deletedBookingIds.has(b.id));
+            } else {
+                const prevPendingCount = state.bookings.filter(b => b.status === 'pending').length;
+                const mergedMap = new Map();
+
+                state.bookings.forEach(b => {
+                    if (!deletedBookingIds.has(b.id)) mergedMap.set(b.id, b);
+                });
+
+                remoteBookings.forEach(rb => {
+                    if (deletedBookingIds.has(rb.id)) return;
+                    const existing = mergedMap.get(rb.id);
+                    if (!existing) {
+                        mergedMap.set(rb.id, rb);
+                    } else {
+                        const localTs = existing.updatedAt || existing.createdAt || '';
+                        const remoteTs = rb.updatedAt || rb.createdAt || '';
+                        if (remoteTs >= localTs) {
+                            mergedMap.set(rb.id, rb);
+                        }
+                    }
+                });
+
+                state.bookings = Array.from(mergedMap.values());
+                const newPendingCount = state.bookings.filter(b => b.status === 'pending').length;
+                if (newPendingCount > prevPendingCount) {
+                    showToast(`새로운 예약 신청 ${newPendingCount - prevPendingCount}건이 접수되었습니다!`, 'warning');
+                } else if (notifyUser) {
+                    showToast('공유폴더 최신 일정을 동기화했습니다.', 'success');
+                }
+            }
+
+            if (remoteData.detectors && Array.isArray(remoteData.detectors) && remoteData.detectors.length === 9) {
+                DETECTORS = remoteData.detectors;
+                saveDetectorSpecs();
+                initDetectorFilters();
+                initModalDetectorRadios();
+            }
+
+            if (remoteData.adminPin && typeof remoteData.adminPin === 'string') {
+                localStorage.setItem(PIN_STORAGE_KEY, remoteData.adminPin);
+            }
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.bookings));
+            renderAll();
+        }
+
+        // 동일 폴더 내 NAA_HPGe_Schedule_DB.json 읽기 (HTTP/로컬 서버 또는 일부 브라우저 동일 폴더)
+        async function fetchSameFolderJson(isInitial = false, notifyUser = false) {
+            try {
+                const url = `./${DEFAULT_SHARED_DB_FILENAME}?_ts=${Date.now()}`;
+                const resp = await fetch(url, { cache: 'no-store' });
+                if (!resp.ok) return false;
+                const text = await resp.text();
+                if (!text.trim()) return false;
+                if (!isInitial && text === lastFetchedJsonHash) {
+                    if (notifyUser) showToast('동일 폴더 JSON DB가 이미 최신 상태입니다.', 'info');
+                    return true;
+                }
+                lastFetchedJsonHash = text;
+                const remoteData = JSON.parse(text);
+                sameFolderReadMode = true;
+                document.getElementById('modalDbLastSync').textContent = new Date().toLocaleTimeString('ko-KR');
+                applyRemoteJsonPayload(remoteData, isInitial, notifyUser);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // 페이지 로드 시 자동 연동 부트스트랩:
+        // 1) 이전에 연결한 동일 폴더/DB 파일 핸들이 IndexedDB에 있으면 자동 재연결 시도
+        // 2) 동일 폴더의 ./NAA_HPGe_Schedule_DB.json 자동 로드
+        async function autoBootstrapSameFolderDb() {
+            const saved = await loadHandleFromIDB();
+            if (saved && saved.handle) {
+                try {
+                    const perm = await saved.handle.queryPermission({ mode: 'readwrite' });
+                    if (perm === 'granted') {
+                        if (saved.type === 'dir') {
+                            sharedDirHandle = saved.handle;
+                            sharedDbHandle = await sharedDirHandle.getFileHandle(DEFAULT_SHARED_DB_FILENAME, { create: true });
+                        } else {
+                            sharedDirHandle = null;
+                            sharedDbHandle = saved.handle;
+                        }
+                        await syncSharedDbNow(false, true);
+                        startAutoSyncTimer();
+                        updateSharedDbModalUI();
+                        showToast(`동일 폴더 DB(${DEFAULT_SHARED_DB_FILENAME})와 자동 연동되었습니다.`, 'success');
+                        return;
+                    } else {
+                        // 브라우저 재시작 후 사용자 클릭 1회로 즉시 쓰기 권한 복원 가능하도록 핸들 캐시
+                        cachedPersistedHandle = saved;
+                    }
+                } catch (e) {
+                    await clearHandleFromIDB();
+                }
+            }
+
+            // 동일 폴더 내 JSON 파일 자동 읽기 시도
+            const fetched = await fetchSameFolderJson(true, false);
+            if (fetched) {
+                startAutoSyncTimer();
+                updateSharedDbModalUI();
+                showToast(`동일 폴더의 ${DEFAULT_SHARED_DB_FILENAME} 데이터를 자동으로 불러왔습니다.`, 'info');
+            } else if (cachedPersistedHandle) {
+                updateSharedDbModalUI();
+                showToast(`이전 연결된 공유DB(${DEFAULT_SHARED_DB_FILENAME})를 재활성화하려면 상단 [공유DB 즉시 재연결]을 클릭하세요.`, 'warning');
+            }
+        }
+
+        // 캐시된 이전 폴더/파일 핸들을 사용자 제스처 1회로 즉시 복구
+        async function resumePersistedSharedDb() {
+            if (!cachedPersistedHandle || !cachedPersistedHandle.handle) {
+                openSharedDbModal();
+                return;
+            }
+            try {
+                const perm = await cachedPersistedHandle.handle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') {
+                    showToast('폴더 읽기/쓰기 권한이 필요합니다.', 'warning');
+                    return;
+                }
+                if (cachedPersistedHandle.type === 'dir') {
+                    sharedDirHandle = cachedPersistedHandle.handle;
+                    sharedDbHandle = await sharedDirHandle.getFileHandle(DEFAULT_SHARED_DB_FILENAME, { create: true });
+                } else {
+                    sharedDirHandle = null;
+                    sharedDbHandle = cachedPersistedHandle.handle;
+                }
+                cachedPersistedHandle = null;
+                await syncSharedDbNow(false, true);
+                startAutoSyncTimer();
+                updateSharedDbModalUI();
+                showToast(`동일 폴더 DB(${DEFAULT_SHARED_DB_FILENAME}) 쓰기 연동이 활성화되었습니다.`, 'success');
+            } catch (err) {
+                cachedPersistedHandle = null;
+                openSharedDbModal();
+            }
+        }
+
+        function openSharedDbModal() {
+            updateSharedDbModalUI();
+            document.getElementById('sharedDbModal').classList.remove('hidden');
+        }
+
+        function closeSharedDbModal() {
+            document.getElementById('sharedDbModal').classList.add('hidden');
+        }
+
+        function updateSharedDbModalUI() {
+            const statusText = document.getElementById('modalDbStatusText');
+            const fileNameEl = document.getElementById('modalDbFileName');
+            const disconnectBtn = document.getElementById('disconnectDbBtn');
+            const headerBadge = document.getElementById('syncStatusBadge');
+            const headerDot = document.getElementById('syncStatusDot');
+            const headerText = document.getElementById('syncStatusText');
+            const btnLabel = document.getElementById('sharedDbBtnLabel');
+            const connectBtn = document.getElementById('connectSharedDbBtn');
+            const manualBtn = document.getElementById('manualSyncBtn');
+
+            if (sharedDbHandle) {
+                const displayPath = sharedDirHandle
+                    ? `[동일/공유폴더: ${sharedDirHandle.name}] / ${sharedDbHandle.name}`
+                    : sharedDbHandle.name;
+                statusText.textContent = '동일 폴더 JSON DB 실시간 양방향 연동됨';
+                statusText.style.color = '#34d399';
+                fileNameEl.textContent = displayPath;
+                disconnectBtn.classList.remove('hidden');
+
+                headerBadge.style.backgroundColor = 'rgba(6, 182, 212, 0.16)';
+                headerBadge.style.color = '#67e8f9';
+                headerBadge.style.borderColor = 'rgba(6, 182, 212, 0.45)';
+                headerDot.style.backgroundColor = '#06b6d4';
+                headerText.textContent = sharedDirHandle
+                    ? `폴더 JSON 자동연동 (${sharedDirHandle.name}/${sharedDbHandle.name})`
+                    : `공유DB 자동연동 (${sharedDbHandle.name})`;
+                btnLabel.textContent = '공유DB 설정';
+                connectBtn.onclick = openSharedDbModal;
+                manualBtn.classList.remove('hidden');
+            } else if (cachedPersistedHandle) {
+                statusText.textContent = '이전 연동 폴더 기억됨 (클릭 1회로 쓰기 권한 활성화)';
+                statusText.style.color = '#fbbf24';
+                fileNameEl.textContent = `${cachedPersistedHandle.handle.name} (${DEFAULT_SHARED_DB_FILENAME})`;
+                disconnectBtn.classList.remove('hidden');
+
+                headerBadge.style.backgroundColor = 'rgba(245, 158, 11, 0.16)';
+                headerBadge.style.color = '#fde68a';
+                headerBadge.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+                headerDot.style.backgroundColor = '#f59e0b';
+                headerText.textContent = `동일 폴더 DB 권한 대기 (${DEFAULT_SHARED_DB_FILENAME})`;
+                btnLabel.textContent = '공유DB 즉시 재연결';
+                connectBtn.onclick = resumePersistedSharedDb;
+                manualBtn.classList.remove('hidden');
+            } else if (sameFolderReadMode) {
+                statusText.textContent = '동일 폴더 JSON 자동 읽기 연동 중 (쓰기 연동은 폴더 지정 필요)';
+                statusText.style.color = '#38bdf8';
+                fileNameEl.textContent = `./${DEFAULT_SHARED_DB_FILENAME}`;
+                disconnectBtn.classList.add('hidden');
+
+                headerBadge.style.backgroundColor = 'rgba(56, 189, 248, 0.16)';
+                headerBadge.style.color = '#7dd3fc';
+                headerBadge.style.borderColor = 'rgba(56, 189, 248, 0.45)';
+                headerDot.style.backgroundColor = '#38bdf8';
+                headerText.textContent = `동일 폴더 JSON 읽기연동 (${DEFAULT_SHARED_DB_FILENAME})`;
+                btnLabel.textContent = '쓰기 권한 연결';
+                connectBtn.onclick = connectSharedDirectory;
+                manualBtn.classList.remove('hidden');
+            } else {
+                statusText.textContent = '미연결 (HTML이 있는 폴더를 지정하면 자동 기억됨)';
+                statusText.style.color = '#fbbf24';
+                fileNameEl.textContent = DEFAULT_SHARED_DB_FILENAME;
+                disconnectBtn.classList.add('hidden');
+
+                headerBadge.style.backgroundColor = 'rgba(16, 185, 129, 0.14)';
+                headerBadge.style.color = '#34d399';
+                headerBadge.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+                headerDot.style.backgroundColor = '#10b981';
+                headerText.textContent = '로컬 단독 모드 (폴더 연결 필요)';
+                btnLabel.textContent = '공유DB 연결';
+                connectBtn.onclick = openSharedDbModal;
+                manualBtn.classList.add('hidden');
+            }
+        }
+
+        // 1순위: HTML 파일이 있는 폴더 자체를 선택하여 폴더 내부 DB 파일을 자동 열기/생성 및 영구 기억
+        async function connectSharedDirectory() {
+            if (!window.showDirectoryPicker) {
+                showToast('현재 환경에서는 폴더 단위 선택이 제한되어 파일 직접 선택 창으로 전환합니다.', 'warning');
+                await connectExistingSharedDb();
+                return;
+            }
+            try {
+                const dirHandle = await window.showDirectoryPicker({
+                    id: 'naa-hpge-shared-db-dir',
+                    mode: 'readwrite',
+                    startIn: 'documents'
+                });
+                const perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') {
+                    showToast('공유폴더 읽기/쓰기 권한이 허용되지 않았습니다.', 'warning');
+                    return;
+                }
+
+                // 폴더 내 NAA_HPGe_Schedule_DB.json 탐색 (없으면 다른 .json 또는 자동 생성)
+                let fileHandle = null;
+                let isNewlyCreated = false;
+                try {
+                    fileHandle = await dirHandle.getFileHandle(DEFAULT_SHARED_DB_FILENAME, { create: false });
+                } catch (notFoundErr) {
+                    for await (const entry of dirHandle.values()) {
+                        if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.json')) {
+                            fileHandle = entry;
+                            break;
+                        }
+                    }
+                    if (!fileHandle) {
+                        fileHandle = await dirHandle.getFileHandle(DEFAULT_SHARED_DB_FILENAME, { create: true });
+                        isNewlyCreated = true;
+                    }
+                }
+
+                sharedDirHandle = dirHandle;
+                sharedDbHandle = fileHandle;
+                cachedPersistedHandle = null;
+                sharedDbLastModified = 0;
+                await saveHandleToIDB('dir', dirHandle);
+
+                if (isNewlyCreated) {
+                    await writeSharedDbFile();
+                    showToast(`폴더 [${dirHandle.name}]에 새 공용 DB(${fileHandle.name})를 생성 및 영구 연동했습니다.`, 'success');
+                } else {
+                    await syncSharedDbNow(false, true);
+                    showToast(`폴더 [${dirHandle.name}]의 DB(${fileHandle.name})와 영구 연동되었습니다.`, 'success');
+                }
+
+                startAutoSyncTimer();
+                updateSharedDbModalUI();
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                if (err.name === 'SecurityError' || String(err.message).includes('user gesture') || String(err.message).includes('not allowed')) {
+                    showToast('브라우저 보안 정책으로 폴더 직접 접근이 제한되어 파일 선택 모드로 전환합니다.', 'warning');
+                    await connectExistingSharedDb();
+                } else {
+                    showToast('공유폴더 연결 오류: ' + err.message, 'error');
+                }
+            }
+        }
+
+        // 2순위: 기존 공유 DB 파일(.json) 직접 열기 및 영구 기억
+        async function connectExistingSharedDb() {
+            if (!window.showOpenFilePicker) {
+                document.getElementById('fallbackDbFileInput').click();
+                return;
+            }
+            try {
+                const [handle] = await window.showOpenFilePicker({
+                    id: 'naa-hpge-shared-db-file',
+                    startIn: 'documents',
+                    excludeAcceptAllOption: false,
+                    types: [{
+                        description: '검출기 일정 공유 DB (JSON)',
+                        accept: { 'application/json': ['.json'] }
+                    }],
+                    multiple: false
+                });
+                const perm = await handle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') {
+                    showToast('공유 DB 파일 읽기/쓰기 권한이 필요합니다.', 'warning');
+                    return;
+                }
+                sharedDirHandle = null;
+                sharedDbHandle = handle;
+                cachedPersistedHandle = null;
+                sharedDbLastModified = 0;
+                await saveHandleToIDB('file', handle);
+                await syncSharedDbNow(false, true);
+                startAutoSyncTimer();
+                updateSharedDbModalUI();
+                showToast(`공유 DB(${handle.name})와 영구 연동되었습니다.`, 'success');
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                if (err.name === 'SecurityError') {
+                    showToast('직접 쓰기 권한이 제한된 환경입니다. 일반 파일 불러오기 창을 엽니다.', 'warning');
+                    document.getElementById('fallbackDbFileInput').click();
+                } else {
+                    showToast('공유 DB 열기 중 오류가 발생했습니다: ' + err.message, 'error');
+                }
+            }
+        }
+
+        // 3순위: 새 공유 DB 파일 생성/저장 및 영구 기억
+        async function createNewSharedDb() {
+            if (!window.showSaveFilePicker) {
+                exportJSON();
+                showToast('현재 브라우저에서는 저장 대화상자 대신 JSON 파일 다운로드로 저장됩니다. 공유폴더로 이동해 주세요.', 'info');
+                return;
+            }
+            try {
+                const handle = await window.showSaveFilePicker({
+                    id: 'naa-hpge-shared-db-save',
+                    startIn: 'documents',
+                    suggestedName: DEFAULT_SHARED_DB_FILENAME,
+                    excludeAcceptAllOption: false,
+                    types: [{
+                        description: '검출기 일정 공유 DB (JSON)',
+                        accept: { 'application/json': ['.json'] }
+                    }]
+                });
+                const perm = await handle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') {
+                    showToast('파일 쓰기 권한이 허용되지 않았습니다.', 'warning');
+                    return;
+                }
+                sharedDirHandle = null;
+                sharedDbHandle = handle;
+                cachedPersistedHandle = null;
+                await saveHandleToIDB('file', handle);
+                await writeSharedDbFile();
+                startAutoSyncTimer();
+                updateSharedDbModalUI();
+                showToast(`선택한 위치에 새 공용 DB(${handle.name})가 생성 및 영구 연동되었습니다.`, 'success');
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                if (err.name === 'SecurityError') {
+                    exportJSON();
+                    showToast('보안 제한으로 다운로드 폴더에 JSON을 생성했습니다. 공유폴더로 복사 후 불러오기를 이용하세요.', 'warning');
+                } else {
+                    showToast('공유 DB 생성 중 오류가 발생했습니다: ' + err.message, 'error');
+                }
+            }
+        }
+
+        // 호환 폴백: File System Access API 미지원/차단 환경용 일반 파일 로드
+        function handleFallbackDbFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const remoteData = JSON.parse(e.target.result);
+                    const remoteBookings = Array.isArray(remoteData) ? remoteData : (remoteData.bookings || []);
+                    state.bookings = remoteBookings;
+                    if (remoteData.detectors && Array.isArray(remoteData.detectors) && remoteData.detectors.length === 9) {
+                        DETECTORS = remoteData.detectors;
+                        saveDetectorSpecs();
+                        initDetectorFilters();
+                        initModalDetectorRadios();
+                    }
+                    if (remoteData.adminPin && typeof remoteData.adminPin === 'string') {
+                        localStorage.setItem(PIN_STORAGE_KEY, remoteData.adminPin);
+                    }
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.bookings));
+                    renderAll();
+                    showToast(`호환 모드로 [${file.name}] (${state.bookings.length}건)을 불러왔습니다. 변경 후 우측 상단 백업 메뉴에서 JSON 저장을 수행해 주세요.`, 'success');
+                } catch (err) {
+                    showToast('공유 DB JSON 파싱 오류: ' + err.message, 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        async function disconnectSharedDb() {
+            sharedDirHandle = null;
+            sharedDbHandle = null;
+            cachedPersistedHandle = null;
+            sharedDbLastModified = 0;
+            await clearHandleFromIDB();
+            if (autoSyncTimer && !sameFolderReadMode) {
+                clearInterval(autoSyncTimer);
+                autoSyncTimer = null;
+            }
+            updateSharedDbModalUI();
+            showToast('공유폴더 DB 연결 및 기억된 폴더 정보가 해제되었습니다.', 'info');
+        }
+
+        function startAutoSyncTimer() {
+            if (autoSyncTimer) clearInterval(autoSyncTimer);
+            const enabled = document.getElementById('autoSyncToggle').checked;
+            if (!enabled || (!sharedDbHandle && !sameFolderReadMode)) return;
+            autoSyncTimer = setInterval(() => {
+                syncSharedDbNow(false, false);
+            }, 10000);
+        }
+
+        function toggleAutoSyncInterval() {
+            const enabled = document.getElementById('autoSyncToggle').checked;
+            if (enabled) {
+                startAutoSyncTimer();
+                showToast('10초 자동 동기화가 활성화되었습니다.', 'info');
+            } else if (autoSyncTimer) {
+                clearInterval(autoSyncTimer);
+                autoSyncTimer = null;
+                showToast('자동 동기화가 일시 중지되었습니다.', 'info');
+            }
+        }
+
+        async function syncSharedDbNow(notifyUser = true, isInitialConnect = false) {
+            if (!sharedDbHandle) {
+                if (sameFolderReadMode) {
+                    await fetchSameFolderJson(isInitialConnect, notifyUser);
+                } else if (cachedPersistedHandle) {
+                    await resumePersistedSharedDb();
+                }
+                return;
+            }
+            if (isSyncingNow) return;
+            isSyncingNow = true;
+            try {
+                if (sharedDirHandle) {
+                    sharedDbHandle = await sharedDirHandle.getFileHandle(sharedDbHandle.name, { create: true });
+                }
+                const file = await sharedDbHandle.getFile();
+                if (!isInitialConnect && file.lastModified === sharedDbLastModified) {
+                    if (notifyUser) showToast('이미 최신 상태입니다.', 'info');
+                    isSyncingNow = false;
+                    return;
+                }
+
+                const text = await file.text();
+                sharedDbLastModified = file.lastModified;
+                const nowTimeStr = new Date().toLocaleTimeString('ko-KR');
+                document.getElementById('modalDbLastSync').textContent = nowTimeStr;
+
+                if (!text.trim()) {
+                    await writeSharedDbFile();
+                    isSyncingNow = false;
+                    return;
+                }
+
+                const remoteData = JSON.parse(text);
+                applyRemoteJsonPayload(remoteData, isInitialConnect, notifyUser);
+            } catch (err) {
+                if (notifyUser) {
+                    showToast('공유 DB 동기화 중 오류: ' + err.message, 'error');
+                }
+            } finally {
+                isSyncingNow = false;
+            }
+        }
+
+        async function writeSharedDbFile() {
+            if (!sharedDbHandle) return;
+            try {
+                if (sharedDirHandle) {
+                    sharedDbHandle = await sharedDirHandle.getFileHandle(sharedDbHandle.name, { create: true });
+                }
+                const writable = await sharedDbHandle.createWritable();
+                const payload = {
+                    schemaVersion: '4.1-shared',
+                    updatedAt: new Date().toISOString(),
+                    adminPin: getAdminPin(),
+                    detectors: DETECTORS,
+                    deletedIds: Array.from(deletedBookingIds),
+                    bookings: state.bookings
+                };
+                await writable.write(JSON.stringify(payload, null, 2));
+                await writable.close();
+
+                const file = await sharedDbHandle.getFile();
+                sharedDbLastModified = file.lastModified;
+                document.getElementById('modalDbLastSync').textContent = new Date().toLocaleTimeString('ko-KR');
+            } catch (err) {
+                showToast('공유폴더 DB 저장 실패 (다른 PC에서 쓰기 중이거나 권한 제한): ' + err.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
